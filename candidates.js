@@ -10,6 +10,7 @@ const failureLog = require('./failure-log');
 const crypto = require('crypto');
 const screening = require('./screening');
 const messages = require('./messages');
+const candidateTodo = require('./candidate-todo');
 const rejectReasons = require('./reject-reasons');
 const withdrawReasons = require('./withdraw-reasons');
 const fs = require('fs');
@@ -775,6 +776,7 @@ function register(app, deps) {
       savedCount: savedOf(email).length, referrals: referralsOf(email),
       openOffers: apps.filter((a) => a.offer && a.offer.status === 'awaiting'),
       invitations: openInvitations(email), withdrawReasons: withdrawReasons.REASONS,
+      todo: candidateTodo.build(mine(email), now, contractsFor(email)),
     });
   });
 

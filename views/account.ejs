@@ -10,11 +10,12 @@
         <p><a class="btn btn-primary btn-sm" href="/account/settings#password">Set a password</a> <a class="btn btn-outline btn-sm" href="/account/profile">Complete your profile</a></p>
       </section>
     <% } %>
+    <%- include('partials/todo-list', { todo: todo }) %>
     <%- include('partials/getting-started') %>
     <%- include('partials/profile-meter') %>
 
     <% if (contracts.length) { %>
-      <section class="dash-card dash-wide app-list">
+      <section class="dash-card dash-wide app-list" id="contracts">
         <div class="dash-head"><h2>Your contracts</h2><span class="muted small">Log your days every week</span></div>
         <% contracts.forEach(function (c) { %>
           <article class="my-app">
