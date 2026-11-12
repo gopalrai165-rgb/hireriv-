@@ -42,6 +42,11 @@ const joiningUnconfirmed = (p, now = Date.now()) => p.status === 'Awaiting joini
 // Whose placements someone answers for: their own and unassigned ones, or all for managers.
 const placementScopeFor = (user) => (p) => agencyRoles.can(user, 'workload.view') || [user.id, ''].includes(p.recruiterId || '');
 const JOINING_LABEL = 'Joining date passed, joining not confirmed';
+// A replacement guarantee ending within two weeks: the last chance to check the
+// candidate is settled, while a free replacement is still possible. p is described.
+const GUARANTEE_SOON_DAYS = 14;
+const guaranteeEndingSoon = (p) => Boolean(p.inGuarantee) && p.guaranteeDaysLeft !== null && p.guaranteeDaysLeft <= GUARANTEE_SOON_DAYS;
+const GUARANTEE_LABEL = `Guarantee ends within ${GUARANTEE_SOON_DAYS} days`;
 const matches = (key, a, inScope, now = Date.now(), placed = new Set()) => Object.hasOwn(CHECKS, key) && inScope(a) && CHECKS[key](a, now, placed);
 
 // money: the Placements tab's own "To invoice" and "Overdue" lists, worked out by the caller.
@@ -68,6 +73,8 @@ function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new S
     add('unplaced', unplaced.length, `${plural(unplaced.length, 'hire has', 'hires have')} no placement recorded, so the fee can’t be invoiced`, unplaced.length === 1 ? `/admin/applications/${unplaced[0].id}/placement` : '/admin?tab=applications&todo=unplaced');
     const joining = placements.filter((p) => joiningUnconfirmed(p, now) && placementScopeFor(user)(p));
     add('joining', joining.length, `${plural(joining.length, 'joining date has', 'joining dates have')} passed with nobody confirming they joined`, joining.length === 1 ? `/admin/placements/${joining[0].id}/edit` : '/admin?tab=placements&view=joining');
+    const ending = placements.filter((p) => guaranteeEndingSoon(p) && placementScopeFor(user)(p));
+    add('guarantee', ending.length, `${plural(ending.length, 'guarantee ends', 'guarantees end')} within ${GUARANTEE_SOON_DAYS} days: check the ${plural(ending.length, 'candidate is', 'candidates are')} settled`, '/admin?tab=placements&view=guarantee-ending');
     const waiting = of('waiting');
     add('waiting', waiting.length, `${plural(waiting.length, 'candidate has', 'candidates have')} waited over ${WAITING_DAYS} days without moving on`, hrefFor(waiting, 'waiting'));
   }
@@ -89,4 +96,4 @@ function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new S
   return { show: canWrite || canEnquire || canDraft || canCollect, items };
 }
 
-module.exports = { build, matches, scopeFor, joiningUnconfirmed, placementScopeFor, JOINING_LABEL, LABELS, FEEDBACK_LABEL, IV_TODO, ivTodoKey, todoKey };
+module.exports = { build, matches, scopeFor, joiningUnconfirmed, placementScopeFor, JOINING_LABEL, guaranteeEndingSoon, GUARANTEE_LABEL, LABELS, FEEDBACK_LABEL, IV_TODO, ivTodoKey, todoKey };

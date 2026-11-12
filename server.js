@@ -2917,7 +2917,7 @@ app.get('/admin', adminAuth, (req, res) => {
   // Long tables are shown 50 rows at a time; CSV exports still include everything.
   const pageOf = (list) => paginate(list, { page: req.query.page, size: ADMIN_PAGE_SIZE, query: req.query, path: '/admin' });
 
-  if (tab === 'dashboard') return res.render('admin', { ...locals, rows: [], dash: buildDashboard(applications, req.admin, totals), setupTodo: req.admin.role === 'Admin' ? setupTodo() : [], todo: teamTodo.build({ user: req.admin, apps: applications, jobs, ownerOf: appOwner, tabs, enquiries: readSubmissions('hire-requests').filter(hireOverdue), placed: new Set(billing.read().map((p) => p.appId)), placements: billing.read(), money: placementMoney() }) });
+  if (tab === 'dashboard') return res.render('admin', { ...locals, rows: [], dash: buildDashboard(applications, req.admin, totals), setupTodo: req.admin.role === 'Admin' ? setupTodo() : [], todo: teamTodo.build({ user: req.admin, apps: applications, jobs, ownerOf: appOwner, tabs, enquiries: readSubmissions('hire-requests').filter(hireOverdue), placed: new Set(billing.read().map((p) => p.appId)), placements: billing.read().map(billing.describe), money: placementMoney() }) });
   if (tab === 'team') return res.render('admin', { ...locals, rows: team.list(), roles: team.ROLES, roleInfo: agencyRoles.ROLE_INFO, requires2fa: team.requires2fa(), my2fa: team.has2fa(req.admin.id) });
   if (tab === 'templates') return res.render('admin', { ...locals, rows: templates.read(), placeholders: bulk.PLACEHOLDERS });
   if (tab === 'reports') return res.render('admin', { ...locals, rows: [], report: reports.build({ period: String(req.query.period || ''), isAdmin: agencyRoles.can(req.admin, 'money.view') }), inr: billing.inr });
@@ -2979,19 +2979,20 @@ app.get('/admin', adminAuth, (req, res) => {
   }
   if (tab === 'placements') {
     const all = billing.read().map(billing.describe);
-    const view = ['awaiting', 'joining', 'guarantee', 'to-invoice', 'contracts', 'unpaid', 'overdue'].includes(req.query.view) ? req.query.view : '';
+    const view = ['awaiting', 'joining', 'guarantee', 'guarantee-ending', 'to-invoice', 'contracts', 'unpaid', 'overdue'].includes(req.query.view) ? req.query.view : '';
     const mineOrOpen = teamTodo.placementScopeFor(req.admin);
     const test = {
       awaiting: (p) => p.status === 'Awaiting joining',
       // From "What needs you": the same placements it counted.
       joining: (p) => teamTodo.joiningUnconfirmed(p) && mineOrOpen(p),
       guarantee: (p) => p.inGuarantee,
+      'guarantee-ending': (p) => teamTodo.guaranteeEndingSoon(p) && mineOrOpen(p),
       ...PLACEMENT_MONEY,
       contracts: (p) => p.feeMode === 'monthly',
     }[view];
     const hired = unplacedHires(applications, new Set(all.map((p) => p.appId)));
     const { rows, pager } = pageOf(test ? all.filter(test) : all);
-    return res.render('admin', { ...locals, rows, pager, view, sum: billing.summary(all), statuses: billing.STATUSES, inr: billing.inr, formatYmd: placements.formatYmd, unrecorded: hired, joiningLabel: view === 'joining' ? teamTodo.JOINING_LABEL : '', everyoneJoining: agencyRoles.can(req.admin, 'workload.view'), clientById: Object.fromEntries(clients.read().map((c) => [c.id, c])), nameById: Object.fromEntries(all.map((p) => [p.id, p.candidateName])), monthLabel: billing.monthLabel });
+    return res.render('admin', { ...locals, rows, pager, view, sum: billing.summary(all), statuses: billing.STATUSES, inr: billing.inr, formatYmd: placements.formatYmd, unrecorded: hired, joiningLabel: { joining: teamTodo.JOINING_LABEL, 'guarantee-ending': teamTodo.GUARANTEE_LABEL }[view] || '', joiningHint: view === 'joining' ? 'Call the candidate or client, then set Joined or Did not join.' : 'Call the candidate and the client to check all is well. If they leave, set Left in guarantee and record a replacement.', everyoneJoining: agencyRoles.can(req.admin, 'workload.view'), clientById: Object.fromEntries(clients.read().map((c) => [c.id, c])), nameById: Object.fromEntries(all.map((p) => [p.id, p.candidateName])), monthLabel: billing.monthLabel });
   }
   if (tab === 'settings') return res.render('admin', { ...locals, rows: [], form: { ...site, jobCategories: jobCategories(), jobLocations: site.jobLocations || DEFAULT_JOB_LOCATIONS }, errors: [], social: SOCIAL, billingForm: placements.billingOf(site), retentionPreview: retentionPreviews(), backups: { status: backups.status(), drill: backups.drillStatus(), list: backups.list(), dir: backups.dir, keep: backups.keep } });
   if (tab === 'hire-requests') {
