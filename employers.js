@@ -1052,13 +1052,15 @@ function register(app, deps) {
     // Candidates who called or messaged the hiring contact about the jobs this member runs, newest first.
     const contacted = apps.filter((a) => ownIds.has(a.jobId) && !a.withdrawnAt).flatMap((a) => (a.hrContacts || []).map((c) => ({ ...c, candidate: a.name, jobTitle: a.jobTitle, appId: a.id })))
       .sort((x, y) => y.at.localeCompare(x.at)).slice(0, 8);
+    const placements = can(req.member, 'billing.view') ? placementsFor(emp) : [];
+    const timesheets = can(req.member, 'timesheets.review') ? timesheetsFor(emp) : [];
     page(res, 'employer-dashboard', {
       title: `${emp.company} · Employer dashboard`, tab: 'dashboard', approved: isApproved(emp), verification: verificationOf(emp), myJobs, requirements, stages: appStatuses,
       counts: { open: count('open'), draft: count('draft'), pending: count('pending'), paused: count('paused'), closed: count('closed'), rejected: count('rejected') },
       newApplicants: myJobs.filter((j) => j.createdBy === 'employer').reduce((n, j) => n + j.fresh, 0), interviews, contacted, followers: req.app.locals.followersOf(emp),
-      shortlist: shortlistFor(emp), placements: can(req.member, 'billing.view') ? placementsFor(emp) : [], timesheets: can(req.member, 'timesheets.review') ? timesheetsFor(emp) : [],
+      shortlist: shortlistFor(emp), placements, timesheets,
       decisions: DECISIONS, welcome: req.query.welcome === '1', msg: String(req.query.msg || ''), mobileVerified: Boolean(req.employerUser.phoneVerifiedAt),
-      todo: employerTodo.build({ member: req.member, jobs: myJobs, apps, now: nowMs }),
+      todo: employerTodo.build({ member: req.member, jobs: myJobs, apps, timesheets, placements, now: nowMs }),
     });
   });
 

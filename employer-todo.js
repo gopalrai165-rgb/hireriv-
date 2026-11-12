@@ -57,7 +57,9 @@ const rescheduleAsked = (a, job, m, now) => (live(a) && can(m, 'interviews.manag
 const plural = (n, one, many) => (n === 1 ? one : many);
 
 // `jobs`: the jobs this person can see; `apps`: applications, any job.
-function build({ member, jobs, apps, now = Date.now() }) {
+// timesheets: contract timesheets waiting for this company's decision, and
+// placements: its placements with invoices, each already limited to what this member may see.
+function build({ member, jobs, apps, timesheets = [], placements = [], now = Date.now() }) {
   const own = new Map(jobs.filter((j) => j.createdBy === 'employer').map((j) => [j.id, j]));
   const mine = apps.filter((a) => own.has(a.jobId));
   const items = [];
@@ -89,9 +91,15 @@ function build({ member, jobs, apps, now = Date.now() }) {
   const closing = [...own.values()].filter((j) => j.status === 'open' && j.closesOn && j.closesOn >= today && j.closesOn <= until && can(member, 'job.edit', j));
   add('closing', closing.length, `${plural(closing.length, 'job closes', 'jobs close')} within ${CLOSING_DAYS} days`, '/employer/jobs');
 
-  // Only for people who act on applicants: a viewer has nothing to be up to date on.
+  // Working with Hireriv: contractors' timesheets to approve and invoices past their due date.
+  add('timesheets', timesheets.length, `${plural(timesheets.length, 'timesheet is', 'timesheets are')} waiting for your approval`, '#timesheets');
+  const overdue = placements.flatMap((p) => p.invoices.filter((i) => i.overdue));
+  add('invoices', overdue.length, `${plural(overdue.length, 'invoice is', 'invoices are')} past the due date`, '/employer/invoices');
+
+  // Only for people who act on applicants, approve timesheets or see invoices: a viewer has nothing to be up to date on.
+  // (A billing member starts on /employer/billing instead of the dashboard.)
   const acts = [...own.values()].some((j) => can(member, 'applicants.manage', j) || can(member, 'applicants.contact', j));
-  return { show: acts, items };
+  return { show: acts || timesheets.length > 0 || overdue.length > 0, items };
 }
 
 module.exports = { build, matches, lastMove, feedbackDue, rescheduleAsked, timesRanOut, offerLapsed, acceptedNotHired, todoKey, LABELS, FEEDBACK_LABEL, IV_TODO, ivTodoKey, WAITING_DAYS };
