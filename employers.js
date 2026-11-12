@@ -1069,7 +1069,7 @@ function register(app, deps) {
   // out again from the person's current role when the email goes, and nothing is
   // sent on a day with nothing waiting.
   const TODO_EMAILS = 'todo-emails';
-  const sameTodoSub = (s, userId, employerId) => s.userId === userId && s.employerId === employerId;
+  const sameTodoSub = (s, userId, employerId) => s.as !== 'team' && s.userId === userId && s.employerId === employerId;
   const todoEmailOn = (userId, employerId) => readSubmissions(TODO_EMAILS).some((s) => sameTodoSub(s, userId, employerId));
   app.post('/employer/todo-email', requireEmployer, limit('employer-todo-email', 20), sameOrigin, (req, res) => {
     const on = req.body.email === 'on';
@@ -1185,7 +1185,7 @@ function register(app, deps) {
   }
 
   const verification = { verifyCompany, declineCompany, requestCompanyInfo, restrictCompany, reinstateCompany, reopenVerification, setPostingHold, verificationDetails, OPEN_CHECKS };
-  return { todoForRecipient, todoEmailSubs: () => readSubmissions(TODO_EMAILS), verification, hooks, read, write, team, context, attach, currentEmployer, requireEmployer, requireEmployerApi, allow, forbid, shortlistFor, shortlistFeedback, clientView, createClient, DECISIONS, isApproved, verificationOf, addressed, membersWith: (employerId, action, job) => team.membersOf(employerId).filter((m) => can(m, action, job)) };
+  return { todoForRecipient, verification, hooks, read, write, team, context, attach, currentEmployer, requireEmployer, requireEmployerApi, allow, forbid, shortlistFor, shortlistFeedback, clientView, createClient, DECISIONS, isApproved, verificationOf, addressed, membersWith: (employerId, action, job) => team.membersOf(employerId).filter((m) => can(m, action, job)) };
 }
 
 module.exports = { register, hashPassword, checkPassword, validGstin, gstinCheckChar, isFreeEmail, isApproved, parseCompany, verificationOf, INDUSTRIES, COMPANY_SIZES };

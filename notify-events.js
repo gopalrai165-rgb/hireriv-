@@ -417,17 +417,18 @@ function create(deps) {
       rows: slots.map((s, i) => [`Option ${i + 1}`, formatIst(new Date(s.at))]), link: `${baseUrl}/account/interviews#choose`, label: 'Choose a time', why: 'your job applications',
     };
   };
-  // "What needs you" each morning, for company people who turned it on.
+  // "What needs you" each morning, for company people and the team who turned it on.
+  const listFor = (to, nowMs) => (to.kind === 'team' ? (deps.teamTodoFor ? deps.teamTodoFor(to.userId, nowMs) : null) : clients().todoForRecipient(to.userId, to.employerId, nowMs));
   NOTICES['todo-email'] = (refs, to) => {
     const who = person(to);
-    const list = who && clients().todoForRecipient && clients().todoForRecipient(to.userId, to.employerId);
+    const list = who && listFor(to);
     if (!list) return null;
     const total = list.items.reduce((n, i) => n + i.count, 0);
     return {
       who, subject: `${list.company}: ${total} thing${total === 1 ? '' : 's'} waiting for you today`, heading: 'What needs you today',
       intro: `here is what is waiting at ${list.company}.`,
       rows: list.items.map((i) => [String(i.count), i.text]),
-      link: `${baseUrl}/employer#todo`, label: 'Open your dashboard', why: 'the morning “What needs you” email you turned on',
+      link: `${baseUrl}${to.kind === 'team' ? '/admin' : '/employer'}#todo`, label: 'Open your dashboard', why: 'the morning “What needs you” email you turned on',
     };
   };
   T('notice', (refs, to) => {
@@ -825,12 +826,12 @@ function create(deps) {
   // Every day from 8 am IST: "What needs you" to company people who turned it on.
   function todoEmailScan(nowMs = Date.now()) {
     const ist = new Date(nowMs + IST);
-    if (ist.getUTCHours() < TODO_EMAIL_HOUR || !clients().todoEmailSubs) return 0;
+    if (ist.getUTCHours() < TODO_EMAIL_HOUR) return 0;
     const day = ist.toISOString().slice(0, 10);
     let sent = 0;
-    for (const s of clients().todoEmailSubs()) {
-      const to = { kind: 'employer', userId: s.userId, employerId: s.employerId, inApp: false };
-      if (!person(to) || !clients().todoForRecipient(s.userId, s.employerId, nowMs)) continue;
+    for (const s of readSubmissions('todo-emails')) {
+      const to = s.as === 'team' ? { kind: 'team', userId: s.userId, inApp: false } : { kind: 'employer', userId: s.userId, employerId: s.employerId, inApp: false };
+      if (!person(to) || !listFor(to, nowMs)) continue;
       const r = emit({ key: `todo-email:${s.id}:${day}`, type: 'todo-email', to: [to], email: { template: 'notice', refs: { kind: 'todo-email' } } });
       sent += r.deliveries ? 1 : 0;
     }

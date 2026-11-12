@@ -266,6 +266,7 @@ const events = notifyEvents.create({
   appOwner: (a) => appOwner(a), team: { byId: (id) => team.byId(id), members: () => team.members() }, clients: () => clients,
   hasAccount: (email) => db.all('candidates').some((c) => c.email === String(email).toLowerCase()),
   analyticsWeekly: () => analyticsCore.weekly,
+  teamTodoFor: (userId, now) => teamTodoForRecipient(userId, now),
 });
 // Every stage move, from any screen, goes through history.moveStage.
 history.onMove((a, entry) => events.stageMoved(a, entry));
@@ -2918,7 +2919,7 @@ app.get('/admin', adminAuth, (req, res) => {
   // Long tables are shown 50 rows at a time; CSV exports still include everything.
   const pageOf = (list) => paginate(list, { page: req.query.page, size: ADMIN_PAGE_SIZE, query: req.query, path: '/admin' });
 
-  if (tab === 'dashboard') return res.render('admin', { ...locals, rows: [], dash: buildDashboard(applications, req.admin, totals), setupTodo: req.admin.role === 'Admin' ? setupTodo() : [], todo: teamTodo.build({ user: req.admin, apps: applications, jobs, ownerOf: appOwner, tabs, enquiries: readSubmissions('hire-requests').filter(hireOverdue), placed: new Set(billing.read().map((p) => p.appId)), placements: billing.read().map(billing.describe), money: placementMoney() }) });
+  if (tab === 'dashboard') return res.render('admin', { ...locals, rows: [], dash: buildDashboard(applications, req.admin, totals), setupTodo: req.admin.role === 'Admin' ? setupTodo() : [], todo: { ...teamTodoFor(req.admin, applications), email: { on: teamTodoEmailOn(req.admin.id), action: '/admin/todo-email' } } });
   if (tab === 'team') return res.render('admin', { ...locals, rows: team.list(), roles: team.ROLES, roleInfo: agencyRoles.ROLE_INFO, requires2fa: team.requires2fa(), my2fa: team.has2fa(req.admin.id) });
   if (tab === 'templates') return res.render('admin', { ...locals, rows: templates.read(), placeholders: bulk.PLACEHOLDERS });
   if (tab === 'reports') return res.render('admin', { ...locals, rows: [], report: reports.build({ period: String(req.query.period || ''), isAdmin: agencyRoles.can(req.admin, 'money.view') }), inr: billing.inr });
@@ -3045,6 +3046,26 @@ const PLACEMENT_MONEY = {
   unpaid: (p) => p.invoices.some((x) => ['Unpaid', 'Part paid'].includes(x.inv.status)),
   overdue: (p) => p.invoices.some((x) => x.overdue),
 };
+// The team's "What needs you" for one person (dashboard and the morning email).
+function teamTodoFor(user, applications = db.snapshot('applications'), now = Date.now()) {
+  return teamTodo.build({ user, apps: applications, jobs, ownerOf: appOwner, tabs: tabsFor(user), enquiries: readSubmissions('hire-requests').filter(hireOverdue), placed: new Set(billing.read().map((p) => p.appId)), placements: billing.read().map(billing.describe), money: placementMoney(), now });
+}
+// The list for a team member who asked for the morning email, or null when there is nothing (or they left).
+function teamTodoForRecipient(userId, now = Date.now()) {
+  const u = team.byId(userId);
+  if (!u || u.active === false) return null;
+  const todo = teamTodoFor(u, db.snapshot('applications'), now);
+  return todo.items.length ? { company: site.name, items: todo.items } : null;
+}
+// The morning email switch (collection todo-emails, shared with company people: team records carry as: 'team').
+const teamTodoEmailOn = (userId) => readSubmissions('todo-emails').some((s) => s.as === 'team' && s.userId === userId);
+app.post('/admin/todo-email', adminAuth, limit('team-todo-email', 20), sameOrigin, (req, res) => {
+  const on = req.body.email === 'on';
+  const rest = readSubmissions('todo-emails').filter((s) => !(s.as === 'team' && s.userId === req.admin.id));
+  writeSubmissions('todo-emails', on ? [{ id: `te-${crypto.randomUUID()}`, as: 'team', userId: req.admin.id, createdAt: new Date().toISOString() }, ...rest] : rest);
+  res.redirect(303, `/admin?msg=${encodeURIComponent(on ? 'You will get this list by email each morning when something is waiting.' : 'The morning email is off.')}#todo`);
+});
+
 function placementMoney() {
   const all = billing.read().map(billing.describe);
   return { toInvoice: all.filter(PLACEMENT_MONEY['to-invoice']), overdue: all.filter(PLACEMENT_MONEY.overdue) };
