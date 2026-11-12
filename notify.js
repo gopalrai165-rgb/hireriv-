@@ -75,6 +75,7 @@ const TYPES = {
   'hire-request-overdue': { category: 'jobs', optional: true, label: 'Employer enquiry not yet contacted' },
   'lead-summary': { category: 'jobs', optional: true, label: 'Weekly summary of employer enquiries' },
   'analytics-weekly': { category: 'jobs', optional: true, label: 'Weekly analytics email' },
+  'todo-email': { category: 'jobs', optional: true, label: 'Morning “What needs you” email' },
   // second-Admin approval for exports (export-approval.js); always sent
   'export-request': { category: 'account', label: 'Export waiting for your approval' },
   'export-decision': { category: 'account', label: 'Your export request was answered' },

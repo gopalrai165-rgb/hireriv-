@@ -1060,9 +1060,38 @@ function register(app, deps) {
       newApplicants: myJobs.filter((j) => j.createdBy === 'employer').reduce((n, j) => n + j.fresh, 0), interviews, contacted, followers: req.app.locals.followersOf(emp),
       shortlist: shortlistFor(emp), placements, timesheets,
       decisions: DECISIONS, welcome: req.query.welcome === '1', msg: String(req.query.msg || ''), mobileVerified: Boolean(req.employerUser.phoneVerifiedAt),
-      todo: employerTodo.build({ member: req.member, jobs: myJobs, apps, timesheets, placements, now: nowMs }),
+      todo: { ...employerTodo.build({ member: req.member, jobs: myJobs, apps, timesheets, placements, now: nowMs }), email: { on: todoEmailOn(req.employerUser.id, emp.id), action: '/employer/todo-email' } },
     });
   });
+
+  // ---------- "What needs you" by email each morning ----------
+  // Opt-in, per person and company (collection todo-emails). The list is worked
+  // out again from the person's current role when the email goes, and nothing is
+  // sent on a day with nothing waiting.
+  const TODO_EMAILS = 'todo-emails';
+  const sameTodoSub = (s, userId, employerId) => s.userId === userId && s.employerId === employerId;
+  const todoEmailOn = (userId, employerId) => readSubmissions(TODO_EMAILS).some((s) => sameTodoSub(s, userId, employerId));
+  app.post('/employer/todo-email', requireEmployer, limit('employer-todo-email', 20), sameOrigin, (req, res) => {
+    const on = req.body.email === 'on';
+    const userId = req.employerUser.id;
+    const employerId = req.employer.id;
+    const rest = readSubmissions(TODO_EMAILS).filter((s) => !sameTodoSub(s, userId, employerId));
+    writeSubmissions(TODO_EMAILS, on ? [{ id: `te-${crypto.randomUUID()}`, userId, employerId, createdAt: new Date().toISOString() }, ...rest] : rest);
+    team.audit(employerId, req.employerUser, on ? 'todo-email-on' : 'todo-email-off');
+    res.redirect(303, `/employer?msg=${encodeURIComponent(on ? 'You will get this list by email each morning when something is waiting.' : 'The morning email is off.')}#todo`);
+  });
+  // The list for someone who asked for the email, from their current role, or null.
+  function todoForRecipient(userId, employerId, nowMs = Date.now()) {
+    const u = team.userById(userId);
+    const m = u && u.active && team.membership(u.id, employerId);
+    const emp = m && read().find((e) => e.id === employerId && e.active);
+    if (!emp) return null;
+    const apps = readSubmissions('applications').filter((a) => !a.duplicateOf);
+    const placements = can(m, 'billing.view') ? placementsFor(emp) : [];
+    const timesheets = can(m, 'timesheets.review') ? timesheetsFor(emp) : [];
+    const todo = employerTodo.build({ member: m, jobs: visibleJobs(m), apps, timesheets, placements, now: nowMs });
+    return todo.items.length ? { company: emp.company, items: todo.items } : null;
+  }
 
   // ---------- shortlist sharing (jobs the Hireriv team runs) ----------
   const DECISIONS = ['Interested', 'Maybe', 'Not a fit'];
@@ -1156,7 +1185,7 @@ function register(app, deps) {
   }
 
   const verification = { verifyCompany, declineCompany, requestCompanyInfo, restrictCompany, reinstateCompany, reopenVerification, setPostingHold, verificationDetails, OPEN_CHECKS };
-  return { verification, hooks, read, write, team, context, attach, currentEmployer, requireEmployer, requireEmployerApi, allow, forbid, shortlistFor, shortlistFeedback, clientView, createClient, DECISIONS, isApproved, verificationOf, addressed, membersWith: (employerId, action, job) => team.membersOf(employerId).filter((m) => can(m, action, job)) };
+  return { todoForRecipient, todoEmailSubs: () => readSubmissions(TODO_EMAILS), verification, hooks, read, write, team, context, attach, currentEmployer, requireEmployer, requireEmployerApi, allow, forbid, shortlistFor, shortlistFeedback, clientView, createClient, DECISIONS, isApproved, verificationOf, addressed, membersWith: (employerId, action, job) => team.membersOf(employerId).filter((m) => can(m, action, job)) };
 }
 
 module.exports = { register, hashPassword, checkPassword, validGstin, gstinCheckChar, isFreeEmail, isApproved, parseCompany, verificationOf, INDUSTRIES, COMPANY_SIZES };

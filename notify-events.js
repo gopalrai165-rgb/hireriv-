@@ -19,6 +19,8 @@ const JOB_ALERTS_PER_DAY = 10;
 // Feedback is "due" this long after an interview ends, for up to two weeks.
 const FEEDBACK_DUE_HOURS = 2;
 const FEEDBACK_WINDOW_DAYS = 14;
+// The morning "What needs you" email goes from this hour (India time).
+const TODO_EMAIL_HOUR = Number(process.env.TODO_EMAIL_HOUR || 8);
 
 function create(deps) {
   const { notify, mailer, site, baseUrl, db, readSubmissions, getJobs, formatIst, interviewIcs, appOwner, team, hasAccount, jobPath } = deps;
@@ -415,6 +417,19 @@ function create(deps) {
       rows: slots.map((s, i) => [`Option ${i + 1}`, formatIst(new Date(s.at))]), link: `${baseUrl}/account/interviews#choose`, label: 'Choose a time', why: 'your job applications',
     };
   };
+  // "What needs you" each morning, for company people who turned it on.
+  NOTICES['todo-email'] = (refs, to) => {
+    const who = person(to);
+    const list = who && clients().todoForRecipient && clients().todoForRecipient(to.userId, to.employerId);
+    if (!list) return null;
+    const total = list.items.reduce((n, i) => n + i.count, 0);
+    return {
+      who, subject: `${list.company}: ${total} thing${total === 1 ? '' : 's'} waiting for you today`, heading: 'What needs you today',
+      intro: `here is what is waiting at ${list.company}.`,
+      rows: list.items.map((i) => [String(i.count), i.text]),
+      link: `${baseUrl}/employer#todo`, label: 'Open your dashboard', why: 'the morning “What needs you” email you turned on',
+    };
+  };
   T('notice', (refs, to) => {
     const n = NOTICES[refs.kind] && NOTICES[refs.kind](refs, to);
     if (!n) return null;
@@ -807,6 +822,20 @@ function create(deps) {
     }
     return sent;
   }
+  // Every day from 8 am IST: "What needs you" to company people who turned it on.
+  function todoEmailScan(nowMs = Date.now()) {
+    const ist = new Date(nowMs + IST);
+    if (ist.getUTCHours() < TODO_EMAIL_HOUR || !clients().todoEmailSubs) return 0;
+    const day = ist.toISOString().slice(0, 10);
+    let sent = 0;
+    for (const s of clients().todoEmailSubs()) {
+      const to = { kind: 'employer', userId: s.userId, employerId: s.employerId, inApp: false };
+      if (!person(to) || !clients().todoForRecipient(s.userId, s.employerId, nowMs)) continue;
+      const r = emit({ key: `todo-email:${s.id}:${day}`, type: 'todo-email', to: [to], email: { template: 'notice', refs: { kind: 'todo-email' } } });
+      sent += r.deliveries ? 1 : 0;
+    }
+    return sent;
+  }
   function analyticsWeeklyNow(to, nowMs = Date.now()) {
     if (!person(to) || !weeklyOf(to, nowMs)) return 0;
     return emit({ key: `analytics-weekly-now:${to.userId}:${to.employerId || ''}:${nowMs}`, type: 'analytics-weekly', to: [{ ...to, inApp: false }], email: { template: 'notice', refs: { kind: 'analytics-weekly', endMs: nowMs } } }).deliveries;
@@ -837,7 +866,7 @@ function create(deps) {
 
   return {
     applicationSubmitted, newApplication, stageMoved, statusEmail, interviewBooked, interviewOptionsOffered, interviewRescheduled, interviewCancelled, interviewReminder, interviewAnswered,
-    feedbackDueScan, offerCreated, offerApproved, offerAnswered, offerAnsweredByCandidate, offerDeadlineScan, assigned, jobDecision, jobExpired, jobClosingSoonScan, jobSubmitted, jobAlerts, jobDigest, jobInvite, contactUnlocked, applicationViewed, staffingRequest, hireRequestAssigned, hireOverdueScan, leadSummaryScan, leadSummaryNow, analyticsWeeklyScan, analyticsWeeklyNow, exportRequested, exportDecided, agencyAssigned,
+    feedbackDueScan, offerCreated, offerApproved, offerAnswered, offerAnsweredByCandidate, offerDeadlineScan, assigned, jobDecision, jobExpired, jobClosingSoonScan, jobSubmitted, jobAlerts, jobDigest, jobInvite, contactUnlocked, applicationViewed, staffingRequest, hireRequestAssigned, hireOverdueScan, leadSummaryScan, leadSummaryNow, analyticsWeeklyScan, todoEmailScan, analyticsWeeklyNow, exportRequested, exportDecided, agencyAssigned,
     accountSecurity, scan, JOB_ALERTS_PER_DAY, messageToCandidate, messageToHiring, addedByEmployer, applicantInvite, candidateWithdrew,
   };
 }

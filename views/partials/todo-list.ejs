@@ -1,5 +1,6 @@
 <%# "What needs you" on the employer and team dashboards (employer-todo.js, team-todo.js), "Things to do" in a job seeker's account (candidate-todo.js). %>
-<% if (todo.show) { %>
+<%# todo.email (employer dashboard): { on, action } for the morning email switch; while it is on, the card stays so it can be turned off. %>
+<% if (todo.show || (todo.email && todo.email.on)) { %>
   <section class="dash-card todo-card" id="todo" aria-labelledby="todo-h">
     <h2 id="todo-h"><%= todo.heading || 'What needs you' %></h2>
     <% if (todo.items.length) { %>
@@ -10,6 +11,13 @@
       </ul>
     <% } else { %>
       <p class="muted small">Nothing right now. You're up to date.</p>
+    <% } %>
+    <% if (todo.email) { %>
+      <form class="todo-email" method="post" action="<%= todo.email.action %>">
+        <input type="hidden" name="email" value="<%= todo.email.on ? 'off' : 'on' %>">
+        <span class="muted small"><%= todo.email.on ? 'This list comes by email each morning when something is waiting.' : 'Get this list by email each morning, only when something is waiting.' %></span>
+        <button class="btn btn-outline btn-sm" type="submit"><%= todo.email.on ? 'Stop the email' : 'Email me each morning' %></button>
+      </form>
     <% } %>
   </section>
 <% } %>

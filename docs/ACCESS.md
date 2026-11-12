@@ -241,6 +241,7 @@ Total: 727 routes.
 | POST | `/admin/export-requests/:id/decline` | admin | Decline it; same rules |
 | POST | `/admin/analytics/weekly` | team | Turns the Monday analytics email on or off for the signed-in team member, or sends the last 7 days now (analytics.view; same-origin; 20 an hour) |
 | POST | `/employer/analytics/weekly` | employer | The same for the signed-in person in this company (analytics.view; same-origin; 20 an hour) |
+| POST | `/employer/todo-email` | employer | Turns the morning "What needs you" email on or off for the signed-in person in this company (any role; the list is worked out from their role when it is sent; same-origin; 20 per window) |
 | GET | `/analytics` | public | Short link to /admin/analytics |
 
 ## Trust & safety and platform operations: verification, moderation, complaint cases, appeals, audit history, system health; public reports and appeal links
