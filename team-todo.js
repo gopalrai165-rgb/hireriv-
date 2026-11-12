@@ -1,7 +1,8 @@
 // What needs someone on the Hireriv team today, on the team dashboard: replies
 // nobody has read, candidates left waiting, interviews with no feedback and
 // enquiries nobody has called, and hires with no placement recorded (so no
-// invoice), and joinings whose date passed with nobody confirming them. Only jobs the team runs; a company's own hiring
+// invoice), joinings whose date passed with nobody confirming them, and for
+// people who bill: fees to invoice and invoices past their due date. Only jobs the team runs; a company's own hiring
 // is on its own dashboard (employer-todo.js). People who manage others see
 // everything; everyone else sees their own work and work nobody owns yet.
 // It only points: nobody is moved or sent anything from here.
@@ -43,9 +44,13 @@ const placementScopeFor = (user) => (p) => agencyRoles.can(user, 'workload.view'
 const JOINING_LABEL = 'Joining date passed, joining not confirmed';
 const matches = (key, a, inScope, now = Date.now(), placed = new Set()) => Object.hasOwn(CHECKS, key) && inScope(a) && CHECKS[key](a, now, placed);
 
-function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new Set(), placements = [], now = Date.now() }) {
+// money: the Placements tab's own "To invoice" and "Overdue" lists, worked out by the caller.
+function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new Set(), placements = [], money = { toInvoice: [], overdue: [] }, now = Date.now() }) {
   const canWrite = agencyRoles.can(user, 'candidates.message');
   const canEnquire = tabs.includes('hire-requests');
+  const seesPlacements = tabs.includes('placements');
+  const canDraft = seesPlacements && agencyRoles.can(user, 'invoices.draft');
+  const canCollect = seesPlacements && agencyRoles.can(user, 'invoices.issue');
   const items = [];
   const add = (key, count, text, href) => { if (count) items.push({ key, count, text, href }); };
   if (canWrite) {
@@ -72,7 +77,16 @@ function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new S
     // The link opens the same enquiries that were counted: for most people, theirs and nobody's.
     add('enquiries', n, plural(n, 'company enquiry hasn’t been called yet', 'company enquiries haven’t been called yet'), `/admin?tab=hire-requests&waiting=1${everyone ? '' : '&owner=open'}`);
   }
-  return { show: canWrite || canEnquire, items };
+  // Billing is the whole business's, so everyone who bills sees all of it, as on the Placements tab.
+  if (canDraft) {
+    const n = money.toInvoice.length;
+    add('to-invoice', n, `${plural(n, 'fee is', 'fees are')} ready to invoice`, '/admin?tab=placements&view=to-invoice');
+  }
+  if (canCollect) {
+    const n = money.overdue.length;
+    add('overdue', n, plural(n, 'placement has an invoice past its due date', 'placements have invoices past their due date'), n === 1 ? `/admin/placements/${money.overdue[0].id}/payments` : '/admin?tab=placements&view=overdue');
+  }
+  return { show: canWrite || canEnquire || canDraft || canCollect, items };
 }
 
 module.exports = { build, matches, scopeFor, joiningUnconfirmed, placementScopeFor, JOINING_LABEL, LABELS, FEEDBACK_LABEL, IV_TODO, ivTodoKey, todoKey };

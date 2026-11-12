@@ -2917,7 +2917,7 @@ app.get('/admin', adminAuth, (req, res) => {
   // Long tables are shown 50 rows at a time; CSV exports still include everything.
   const pageOf = (list) => paginate(list, { page: req.query.page, size: ADMIN_PAGE_SIZE, query: req.query, path: '/admin' });
 
-  if (tab === 'dashboard') return res.render('admin', { ...locals, rows: [], dash: buildDashboard(applications, req.admin, totals), setupTodo: req.admin.role === 'Admin' ? setupTodo() : [], todo: teamTodo.build({ user: req.admin, apps: applications, jobs, ownerOf: appOwner, tabs, enquiries: readSubmissions('hire-requests').filter(hireOverdue), placed: new Set(billing.read().map((p) => p.appId)), placements: billing.read() }) });
+  if (tab === 'dashboard') return res.render('admin', { ...locals, rows: [], dash: buildDashboard(applications, req.admin, totals), setupTodo: req.admin.role === 'Admin' ? setupTodo() : [], todo: teamTodo.build({ user: req.admin, apps: applications, jobs, ownerOf: appOwner, tabs, enquiries: readSubmissions('hire-requests').filter(hireOverdue), placed: new Set(billing.read().map((p) => p.appId)), placements: billing.read(), money: placementMoney() }) });
   if (tab === 'team') return res.render('admin', { ...locals, rows: team.list(), roles: team.ROLES, roleInfo: agencyRoles.ROLE_INFO, requires2fa: team.requires2fa(), my2fa: team.has2fa(req.admin.id) });
   if (tab === 'templates') return res.render('admin', { ...locals, rows: templates.read(), placeholders: bulk.PLACEHOLDERS });
   if (tab === 'reports') return res.render('admin', { ...locals, rows: [], report: reports.build({ period: String(req.query.period || ''), isAdmin: agencyRoles.can(req.admin, 'money.view') }), inr: billing.inr });
@@ -2986,9 +2986,7 @@ app.get('/admin', adminAuth, (req, res) => {
       // From "What needs you": the same placements it counted.
       joining: (p) => teamTodo.joiningUnconfirmed(p) && mineOrOpen(p),
       guarantee: (p) => p.inGuarantee,
-      'to-invoice': billing.needsInvoice,
-      unpaid: (p) => p.invoices.some((x) => ['Unpaid', 'Part paid'].includes(x.inv.status)),
-      overdue: (p) => p.invoices.some((x) => x.overdue),
+      ...PLACEMENT_MONEY,
       contracts: (p) => p.feeMode === 'monthly',
     }[view];
     const hired = unplacedHires(applications, new Set(all.map((p) => p.appId)));
@@ -3038,6 +3036,16 @@ const teamInterviewApps = (totals, ids = companyJobIdSet()) => totals.withInterv
 function unplacedHires(applications, placed = new Set(billing.read().map((p) => p.appId))) {
   const companyIds = companyJobIdSet();
   return applications.filter((a) => a.status === 'Hired' && !a.duplicateOf && !a.withdrawnAt && !companyIds.has(a.jobId) && !placed.has(a.id));
+}
+// The Placements tab's money filters, shared with "What needs you" so both list the same ones.
+const PLACEMENT_MONEY = {
+  'to-invoice': (p) => billing.needsInvoice(p),
+  unpaid: (p) => p.invoices.some((x) => ['Unpaid', 'Part paid'].includes(x.inv.status)),
+  overdue: (p) => p.invoices.some((x) => x.overdue),
+};
+function placementMoney() {
+  const all = billing.read().map(billing.describe);
+  return { toInvoice: all.filter(PLACEMENT_MONEY['to-invoice']), overdue: all.filter(PLACEMENT_MONEY.overdue) };
 }
 function hiredNote(applications) {
   const n = unplacedHires(applications).length;
