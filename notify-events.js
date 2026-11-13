@@ -22,6 +22,8 @@ const FEEDBACK_DUE_HOURS = 2;
 const FEEDBACK_WINDOW_DAYS = 14;
 // The morning "What needs you" email goes from this hour (India time).
 const TODO_EMAIL_HOUR = Number(process.env.TODO_EMAIL_HOUR || 8);
+// A submitted timesheet still waiting this long brings one reminder to whoever approves it.
+const TIMESHEET_WAIT_DAYS = 3;
 
 function create(deps) {
   const { notify, mailer, site, baseUrl, db, readSubmissions, getJobs, formatIst, interviewIcs, appOwner, team, hasAccount, jobPath } = deps;
@@ -447,6 +449,29 @@ function create(deps) {
       link: `${baseUrl}/account/timesheets/${p.id}?week=${weeks[0]}`, label: 'Log your week', why: 'your contract with ' + p.company,
     };
   };
+  // A contractor's timesheet still waiting for approval: to the company's reviewers, or the Admins.
+  const waitingTimesheet = (refs) => {
+    const p = readSubmissions('placements').find((x) => x.id === refs.placementId);
+    const ts = p && (p.timesheets || []).find((t) => t.id === refs.timesheetId && t.status === 'Submitted');
+    return ts ? { p, ts } : null;
+  };
+  NOTICES['timesheet-waiting'] = (refs, to) => {
+    const found = waitingTimesheet(refs);
+    const who = found && person(to, null, to.kind === 'employer' ? 'timesheets.review' : undefined);
+    if (!who) return null;
+    const { p, ts } = found;
+    const days = Object.values(ts.days || {}).reduce((n, v) => n + Number(v || 0), 0);
+    const team = to.kind === 'team';
+    return {
+      who, subject: `Still waiting for approval: ${p.candidateName}'s timesheet, ${weekLabel(ts.week)}`, heading: 'A timesheet is still waiting',
+      intro: team
+        ? `${p.candidateName} sent a timesheet for ${p.company} ${TIMESHEET_WAIT_DAYS}+ days ago. ${p.company} isn't on the client portal, so an Admin approves it (or sends it back with a note) on Bill a month.`
+        : `${p.candidateName} sent their timesheet ${TIMESHEET_WAIT_DAYS}+ days ago and is waiting. Approve it, or send it back with a note saying what needs changing. Only approved days are billed and paid.`,
+      rows: [['Contractor', `${p.candidateName} (${p.jobTitle})`], ['Week', weekLabel(ts.week)], ['Days worked', String(days)], ['Note', ts.note || '']].filter((r) => r[1]),
+      link: team ? `${baseUrl}/admin/placements/${p.id}/bill?month=${ts.week.slice(0, 7)}` : `${baseUrl}/employer#timesheets`, label: team ? 'Open Bill a month' : 'Review timesheet',
+      why: team ? 'timesheets for clients not on the portal' : 'timesheets you approve',
+    };
+  };
   T('notice', (refs, to) => {
     const n = NOTICES[refs.kind] && NOTICES[refs.kind](refs, to);
     if (!n) return null;
@@ -858,6 +883,37 @@ function create(deps) {
     }
     return sent;
   }
+  // Timesheets submitted over TIMESHEET_WAIT_DAYS ago and not yet reviewed: one
+  // reminder each, to the company's people who approve timesheets (owners and
+  // managers), or to the Admins (the team inbox when there are none) for a
+  // client not on the portal.
+  function timesheetWaitingScan(nowMs = Date.now()) {
+    let n = 0;
+    for (const p of readSubmissions('placements')) {
+      if (p.feeMode !== 'monthly') continue;
+      for (const ts of p.timesheets || []) {
+        if (ts.status !== 'Submitted' || !(nowMs - Date.parse(ts.submittedAt) >= TIMESHEET_WAIT_DAYS * DAY)) continue;
+        const emp = p.employerId ? clients().read().find((e) => e.id === p.employerId && e.active) : null;
+        let to;
+        if (emp) {
+          const store = clients().team;
+          to = store.membersOf(emp.id).filter((m) => can(m, 'timesheets.review')).map((m) => store.userById(m.userId))
+            .filter((u) => u && u.active && u.emailVerifiedAt).map((u) => ({ kind: 'employer', userId: u.id, employerId: emp.id }));
+          if (!to.length) continue; // the company's main address already had the email when it was sent
+        } else {
+          const admins = team.members().filter((u) => u.active !== false && u.role === 'Admin');
+          to = admins.length ? admins.map((u) => ({ kind: 'team', userId: u.id })) : [{ kind: 'inbox' }];
+        }
+        const r = emit({
+          key: `timesheet-waiting:${ts.id}:${ts.submittedAt}`, type: 'work-timesheet', to,
+          inApp: to[0].kind === 'inbox' ? undefined : { title: `Timesheet waiting: ${p.candidateName}`, body: `${weekLabel(ts.week)}, sent ${TIMESHEET_WAIT_DAYS}+ days ago.`, link: emp ? '/employer#timesheets' : `/admin/placements/${p.id}/bill?month=${ts.week.slice(0, 7)}` },
+          email: { template: 'notice', refs: { kind: 'timesheet-waiting', placementId: p.id, timesheetId: ts.id } },
+        });
+        n += r.notifications + r.deliveries ? 1 : 0;
+      }
+    }
+    return n;
+  }
   // Every day from 8 am IST: "What needs you" to company people who turned it on.
   function todoEmailScan(nowMs = Date.now()) {
     const ist = new Date(nowMs + IST);
@@ -902,7 +958,7 @@ function create(deps) {
 
   return {
     applicationSubmitted, newApplication, stageMoved, statusEmail, interviewBooked, interviewOptionsOffered, interviewRescheduled, interviewCancelled, interviewReminder, interviewAnswered,
-    feedbackDueScan, offerCreated, offerApproved, offerAnswered, offerAnsweredByCandidate, offerDeadlineScan, assigned, jobDecision, jobExpired, jobClosingSoonScan, jobSubmitted, jobAlerts, jobDigest, jobInvite, contactUnlocked, applicationViewed, staffingRequest, hireRequestAssigned, hireOverdueScan, leadSummaryScan, leadSummaryNow, analyticsWeeklyScan, todoEmailScan, timesheetReminderScan, analyticsWeeklyNow, exportRequested, exportDecided, agencyAssigned,
+    feedbackDueScan, offerCreated, offerApproved, offerAnswered, offerAnsweredByCandidate, offerDeadlineScan, assigned, jobDecision, jobExpired, jobClosingSoonScan, jobSubmitted, jobAlerts, jobDigest, jobInvite, contactUnlocked, applicationViewed, staffingRequest, hireRequestAssigned, hireOverdueScan, leadSummaryScan, leadSummaryNow, analyticsWeeklyScan, todoEmailScan, timesheetReminderScan, timesheetWaitingScan, analyticsWeeklyNow, exportRequested, exportDecided, agencyAssigned,
     accountSecurity, scan, JOB_ALERTS_PER_DAY, messageToCandidate, messageToHiring, addedByEmployer, applicantInvite, candidateWithdrew,
   };
 }

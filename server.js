@@ -2840,6 +2840,7 @@ const scanEvents = ops.track('scheduled-reminders', () => {
   try { events.analyticsWeeklyScan(); } catch (e) { console.error('Weekly analytics email failed:', e.message); }
   try { events.todoEmailScan(); } catch (e) { console.error('Morning to-do emails failed:', e.message); }
   try { events.timesheetReminderScan(); } catch (e) { console.error('Timesheet reminders failed:', e.message); }
+  try { events.timesheetWaitingScan(); } catch (e) { console.error('Waiting timesheet reminders failed:', e.message); }
 }, 60 * 60 * 1000);
 // The first check a minute after start (REMINDER_DELAY_MS changes it, for tests).
 setTimeout(scanEvents, Number(process.env.REMINDER_DELAY_MS) || 60 * 1000).unref();
