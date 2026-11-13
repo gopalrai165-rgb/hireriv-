@@ -12,6 +12,7 @@ const { can } = require('./employer-team');
 const ats = require('./ats');
 
 const withdrawReasons = require('./withdraw-reasons');
+const { missingWeeks, weekLabel } = require('./timesheets');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DAY = 86400000;
 // At most this many job-alert emails per person a day; more stay in-app.
@@ -431,6 +432,21 @@ function create(deps) {
       link: `${baseUrl}${to.kind === 'team' ? '/admin' : '/employer'}#todo`, label: 'Open your dashboard', why: 'the morning “What needs you” email you turned on',
     };
   };
+  // A contractor with whole weeks of work not logged: their timesheet, still missing when it goes.
+  NOTICES['timesheet-reminder'] = (refs, to) => {
+    const p = readSubmissions('placements').find((x) => x.id === refs.placementId);
+    if (!p || notify.candidateRk(p.candidateEmail || '') !== to.rk) return null;
+    // Oldest first: that is the week to log next.
+    const weeks = missingWeeks(p).reverse();
+    if (!weeks.length) return null;
+    return {
+      who: { name: p.candidateName, email: p.candidateEmail, kind: 'candidate' },
+      subject: `Log your work at ${p.company}: ${weeks.length} week${weeks.length === 1 ? '' : 's'} missing`, heading: 'Your timesheet needs you',
+      intro: `${p.company} pays for the days on your approved timesheets. ${weeks.length === 1 ? 'This week is' : 'These weeks are'} not logged yet for ${p.jobTitle}. It takes a minute: mark each day full, half or off, and send it for approval.`,
+      rows: weeks.slice(0, 6).map((w) => ['Week', weekLabel(w)]).concat(weeks.length > 6 ? [['And', `${weeks.length - 6} more`]] : []),
+      link: `${baseUrl}/account/timesheets/${p.id}?week=${weeks[0]}`, label: 'Log your week', why: 'your contract with ' + p.company,
+    };
+  };
   T('notice', (refs, to) => {
     const n = NOTICES[refs.kind] && NOTICES[refs.kind](refs, to);
     if (!n) return null;
@@ -823,6 +839,25 @@ function create(deps) {
     }
     return sent;
   }
+  // From 8 am IST: one reminder per contract for each week that ended without a
+  // timesheet (keyed by the latest missing week, so at most once a week).
+  function timesheetReminderScan(nowMs = Date.now()) {
+    const ist = new Date(nowMs + IST);
+    if (ist.getUTCHours() < TODO_EMAIL_HOUR) return 0;
+    let sent = 0;
+    for (const p of readSubmissions('placements')) {
+      if (p.status !== 'Joined' || !EMAIL_RE.test(p.candidateEmail || '')) continue;
+      const weeks = missingWeeks(p).reverse(); // oldest first
+      if (!weeks.length) continue;
+      const r = emit({
+        key: `timesheet-reminder:${p.id}:${weeks[weeks.length - 1]}`, type: 'timesheet-reminder', to: [{ kind: 'candidate', email: p.candidateEmail }],
+        inApp: { title: `Log your work at ${p.company}`, body: `${weeks.length} week${weeks.length === 1 ? '' : 's'} not logged yet on your timesheet.`, link: `/account/timesheets/${p.id}?week=${weeks[0]}` },
+        email: { template: 'notice', refs: { kind: 'timesheet-reminder', placementId: p.id } },
+      });
+      sent += r.deliveries ? 1 : 0;
+    }
+    return sent;
+  }
   // Every day from 8 am IST: "What needs you" to company people who turned it on.
   function todoEmailScan(nowMs = Date.now()) {
     const ist = new Date(nowMs + IST);
@@ -867,7 +902,7 @@ function create(deps) {
 
   return {
     applicationSubmitted, newApplication, stageMoved, statusEmail, interviewBooked, interviewOptionsOffered, interviewRescheduled, interviewCancelled, interviewReminder, interviewAnswered,
-    feedbackDueScan, offerCreated, offerApproved, offerAnswered, offerAnsweredByCandidate, offerDeadlineScan, assigned, jobDecision, jobExpired, jobClosingSoonScan, jobSubmitted, jobAlerts, jobDigest, jobInvite, contactUnlocked, applicationViewed, staffingRequest, hireRequestAssigned, hireOverdueScan, leadSummaryScan, leadSummaryNow, analyticsWeeklyScan, todoEmailScan, analyticsWeeklyNow, exportRequested, exportDecided, agencyAssigned,
+    feedbackDueScan, offerCreated, offerApproved, offerAnswered, offerAnsweredByCandidate, offerDeadlineScan, assigned, jobDecision, jobExpired, jobClosingSoonScan, jobSubmitted, jobAlerts, jobDigest, jobInvite, contactUnlocked, applicationViewed, staffingRequest, hireRequestAssigned, hireOverdueScan, leadSummaryScan, leadSummaryNow, analyticsWeeklyScan, todoEmailScan, timesheetReminderScan, analyticsWeeklyNow, exportRequested, exportDecided, agencyAssigned,
     accountSecurity, scan, JOB_ALERTS_PER_DAY, messageToCandidate, messageToHiring, addedByEmployer, applicantInvite, candidateWithdrew,
   };
 }

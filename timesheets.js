@@ -148,9 +148,8 @@ function register(app, deps) {
   // Candidate account: their active contracts and what needs doing.
   const forCandidate = (email) =>
     mineFor(email).map((p) => {
-      const weeks = weeksAvailable(p);
       const ts = p.timesheets || [];
-      const missing = weeks.filter((w) => w < mondayOf(todayIst()) && !ts.some((t) => t.week === w)).length;
+      const missing = missingWeeks(p).length;
       return { id: p.id, company: p.company, jobTitle: p.jobTitle, contractEnd: p.contractEnd, submitted: ts.filter((t) => t.status === 'Submitted').length, rejected: ts.filter((t) => t.status === 'Rejected').length, missing };
     });
 
@@ -164,4 +163,7 @@ function register(app, deps) {
   return { forCandidate, forClient };
 }
 
-module.exports = { register, monthSummary, workingDaysInMonth, weekLabel, weekDates, daysOf, mondayOf, DAY_VALUES };
+// Whole weeks before this one that a running contract has no timesheet for (the account and the Monday reminder).
+const missingWeeks = (p) => (isContract(p) ? weeksAvailable(p).filter((w) => w < mondayOf(todayIst()) && !(p.timesheets || []).some((t) => t.week === w)) : []);
+
+module.exports = { register, missingWeeks, monthSummary, workingDaysInMonth, weekLabel, weekDates, daysOf, mondayOf, DAY_VALUES };

@@ -84,6 +84,7 @@ const TYPES = {
   'work-shift': { category: 'work', optional: true, label: 'Shift reminders' },
   'work-attendance': { category: 'work', optional: true, label: 'Missing check-ins and check-outs' },
   'work-timesheet': { category: 'work', optional: true, label: 'Timesheets to approve or sent back' },
+  'timesheet-reminder': { category: 'work', optional: true, label: 'Weeks of contract work not logged yet' },
   'work-document': { category: 'work', optional: true, label: 'Documents expiring' },
   'work-assignment': { category: 'work', optional: true, label: 'Assignment changes, ends and replacements' },
   // the sales team (crm.js)
