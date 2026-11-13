@@ -47,6 +47,12 @@ const JOINING_LABEL = 'Joining date passed, joining not confirmed';
 const GUARANTEE_SOON_DAYS = 14;
 const guaranteeEndingSoon = (p) => Boolean(p.inGuarantee) && p.guaranteeDaysLeft !== null && p.guaranteeDaysLeft <= GUARANTEE_SOON_DAYS;
 const GUARANTEE_LABEL = `Guarantee ends within ${GUARANTEE_SOON_DAYS} days`;
+// A monthly contract ending within two weeks, or past its end date and still
+// Joined: time to ask the client about extending, replacing or closing it.
+const CONTRACT_SOON_DAYS = 14;
+const contractEnding = (p, now = Date.now()) => p.feeMode === 'monthly' && p.status === 'Joined' && Boolean(p.contractEnd)
+  && p.contractEnd <= new Date(Date.parse(`${istToday(now)}T00:00:00Z`) + CONTRACT_SOON_DAYS * 864e5).toISOString().slice(0, 10);
+const CONTRACT_LABEL = `Contract ends within ${CONTRACT_SOON_DAYS} days or has ended`;
 const matches = (key, a, inScope, now = Date.now(), placed = new Set()) => Object.hasOwn(CHECKS, key) && inScope(a) && CHECKS[key](a, now, placed);
 
 // money: the Placements tab's own "To invoice" and "Overdue" lists, worked out by the caller.
@@ -76,6 +82,8 @@ function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new S
     add('joining', joining.length, `${plural(joining.length, 'joining date has', 'joining dates have')} passed with nobody confirming they joined`, joining.length === 1 ? `/admin/placements/${joining[0].id}/edit` : '/admin?tab=placements&view=joining');
     const ending = placements.filter((p) => guaranteeEndingSoon(p) && placementScopeFor(user)(p));
     add('guarantee', ending.length, `${plural(ending.length, 'guarantee ends', 'guarantees end')} within ${GUARANTEE_SOON_DAYS} days: check the ${plural(ending.length, 'candidate is', 'candidates are')} settled`, '/admin?tab=placements&view=guarantee-ending');
+    const contracts = placements.filter((p) => contractEnding(p, now) && placementScopeFor(user)(p));
+    add('contracts', contracts.length, `${plural(contracts.length, 'contract ends', 'contracts end')} within ${CONTRACT_SOON_DAYS} days or ${plural(contracts.length, 'has', 'have')} ended: ask the client about extending or replacing`, contracts.length === 1 ? `/admin/placements/${contracts[0].id}/edit` : '/admin?tab=placements&view=contract-ending');
     const waiting = of('waiting');
     add('waiting', waiting.length, `${plural(waiting.length, 'candidate has', 'candidates have')} waited over ${WAITING_DAYS} days without moving on`, hrefFor(waiting, 'waiting'));
   }
@@ -105,4 +113,4 @@ function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new S
 
 const TIMESHEETS_LABEL = 'Timesheets to approve';
 
-module.exports = { TIMESHEETS_LABEL, build, matches, scopeFor, joiningUnconfirmed, placementScopeFor, JOINING_LABEL, guaranteeEndingSoon, GUARANTEE_LABEL, LABELS, FEEDBACK_LABEL, IV_TODO, ivTodoKey, todoKey };
+module.exports = { TIMESHEETS_LABEL, contractEnding, CONTRACT_LABEL, build, matches, scopeFor, joiningUnconfirmed, placementScopeFor, JOINING_LABEL, guaranteeEndingSoon, GUARANTEE_LABEL, LABELS, FEEDBACK_LABEL, IV_TODO, ivTodoKey, todoKey };

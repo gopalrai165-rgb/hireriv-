@@ -2983,7 +2983,7 @@ app.get('/admin', adminAuth, (req, res) => {
   }
   if (tab === 'placements') {
     const all = billing.read().map(billing.describe);
-    const view = ['awaiting', 'joining', 'guarantee', 'guarantee-ending', 'to-invoice', 'contracts', 'timesheets', 'unpaid', 'overdue'].includes(req.query.view) ? req.query.view : '';
+    const view = ['awaiting', 'joining', 'guarantee', 'guarantee-ending', 'to-invoice', 'contracts', 'contract-ending', 'timesheets', 'unpaid', 'overdue'].includes(req.query.view) ? req.query.view : '';
     const mineOrOpen = teamTodo.placementScopeFor(req.admin);
     const test = {
       awaiting: (p) => p.status === 'Awaiting joining',
@@ -2994,10 +2994,11 @@ app.get('/admin', adminAuth, (req, res) => {
       ...PLACEMENT_MONEY,
       contracts: (p) => p.feeMode === 'monthly',
       timesheets: (p) => teamTimesheets(p).length > 0,
+      'contract-ending': (p) => teamTodo.contractEnding(p) && mineOrOpen(p),
     }[view];
     const hired = unplacedHires(applications, new Set(all.map((p) => p.appId)));
     const { rows, pager } = pageOf(test ? all.filter(test) : all);
-    return res.render('admin', { ...locals, rows, pager, view, sum: billing.summary(all), statuses: billing.STATUSES, inr: billing.inr, formatYmd: placements.formatYmd, unrecorded: hired, joiningLabel: { joining: teamTodo.JOINING_LABEL, 'guarantee-ending': teamTodo.GUARANTEE_LABEL, timesheets: teamTodo.TIMESHEETS_LABEL }[view] || '', joiningHint: { joining: 'Call the candidate or client, then set Joined or Did not join.', timesheets: 'These clients aren’t on the client portal, so an Admin approves: open Bill a month for the month of the week.' }[view] || 'Call the candidate and the client to check all is well. If they leave, set Left in guarantee and record a replacement.', everyoneJoining: view === 'timesheets' || agencyRoles.can(req.admin, 'workload.view'), clientById: Object.fromEntries(clients.read().map((c) => [c.id, c])), nameById: Object.fromEntries(all.map((p) => [p.id, p.candidateName])), monthLabel: billing.monthLabel });
+    return res.render('admin', { ...locals, rows, pager, view, sum: billing.summary(all), statuses: billing.STATUSES, inr: billing.inr, formatYmd: placements.formatYmd, unrecorded: hired, joiningLabel: { joining: teamTodo.JOINING_LABEL, 'guarantee-ending': teamTodo.GUARANTEE_LABEL, timesheets: teamTodo.TIMESHEETS_LABEL, 'contract-ending': teamTodo.CONTRACT_LABEL }[view] || '', joiningHint: { joining: 'Call the candidate or client, then set Joined or Did not join.', 'contract-ending': 'Ask the client whether to extend (change the contract end date), replace the contractor, or let it end (set Contract ended once the last month is billed).', timesheets: 'These clients aren’t on the client portal, so an Admin approves: open Bill a month for the month of the week.' }[view] || 'Call the candidate and the client to check all is well. If they leave, set Left in guarantee and record a replacement.', everyoneJoining: view === 'timesheets' || agencyRoles.can(req.admin, 'workload.view'), clientById: Object.fromEntries(clients.read().map((c) => [c.id, c])), nameById: Object.fromEntries(all.map((p) => [p.id, p.candidateName])), monthLabel: billing.monthLabel });
   }
   if (tab === 'settings') return res.render('admin', { ...locals, rows: [], form: { ...site, jobCategories: jobCategories(), jobLocations: site.jobLocations || DEFAULT_JOB_LOCATIONS }, errors: [], social: SOCIAL, billingForm: placements.billingOf(site), retentionPreview: retentionPreviews(), backups: { status: backups.status(), drill: backups.drillStatus(), list: backups.list(), dir: backups.dir, keep: backups.keep } });
   if (tab === 'hire-requests') {

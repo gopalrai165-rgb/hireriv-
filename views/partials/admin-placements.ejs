@@ -26,7 +26,7 @@
 <% if (joiningLabel) { %><p class="small">Showing: <b><%= joiningLabel %></b><%= everyoneJoining ? '' : ' (yours and unassigned)' %>. <%= joiningHint %> · <a href="/admin?tab=placements">Show all placements</a></p><% } %>
 
 <% if (!rows.length) { %>
-  <div class="empty"><p><%= view === 'joining' ? 'No joining is waiting to be confirmed.' : view === 'guarantee-ending' ? 'No guarantee ends in the next two weeks.' : view === 'timesheets' ? 'No timesheet is waiting for the team to approve.' : view ? 'Nothing here right now.' : 'No placements yet. When a candidate accepts an offer, use “Record placement” on their application.' %></p></div>
+  <div class="empty"><p><%= view === 'joining' ? 'No joining is waiting to be confirmed.' : view === 'guarantee-ending' ? 'No guarantee ends in the next two weeks.' : view === 'timesheets' ? 'No timesheet is waiting for the team to approve.' : view === 'contract-ending' ? 'No contract ends in the next two weeks.' : view ? 'Nothing here right now.' : 'No placements yet. When a candidate accepts an offer, use “Record placement” on their application.' %></p></div>
 <% } else { %>
   <div class="table-wrap">
     <table>
