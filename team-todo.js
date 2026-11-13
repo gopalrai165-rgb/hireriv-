@@ -50,7 +50,8 @@ const GUARANTEE_LABEL = `Guarantee ends within ${GUARANTEE_SOON_DAYS} days`;
 const matches = (key, a, inScope, now = Date.now(), placed = new Set()) => Object.hasOwn(CHECKS, key) && inScope(a) && CHECKS[key](a, now, placed);
 
 // money: the Placements tab's own "To invoice" and "Overdue" lists, worked out by the caller.
-function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new Set(), placements = [], money = { toInvoice: [], overdue: [] }, now = Date.now() }) {
+// timesheets: [{ id, count, month }] for placements whose contract timesheets the team approves (clients not on the portal).
+function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new Set(), placements = [], money = { toInvoice: [], overdue: [] }, timesheets = [], now = Date.now() }) {
   const canWrite = agencyRoles.can(user, 'candidates.message');
   const canEnquire = tabs.includes('hire-requests');
   const seesPlacements = tabs.includes('placements');
@@ -93,7 +94,15 @@ function build({ user, apps, jobs, ownerOf, tabs, enquiries = [], placed = new S
     const n = money.overdue.length;
     add('overdue', n, plural(n, 'placement has an invoice past its due date', 'placements have invoices past their due date'), n === 1 ? `/admin/placements/${money.overdue[0].id}/payments` : '/admin?tab=placements&view=overdue');
   }
-  return { show: canWrite || canEnquire || canDraft || canCollect, items };
+  // Only an Admin approves timesheets on a client's behalf (timesheets.js requireAdmin).
+  const canApprove = seesPlacements && user.role === 'Admin';
+  if (canApprove) {
+    const n = timesheets.reduce((k, t) => k + t.count, 0);
+    add('timesheets', n, `${plural(n, 'contract timesheet is', 'contract timesheets are')} waiting for your approval (client not on the portal)`, timesheets.length === 1 ? `/admin/placements/${timesheets[0].id}/bill?month=${timesheets[0].month}` : '/admin?tab=placements&view=timesheets');
+  }
+  return { show: canWrite || canEnquire || canDraft || canCollect || canApprove, items };
 }
 
-module.exports = { build, matches, scopeFor, joiningUnconfirmed, placementScopeFor, JOINING_LABEL, guaranteeEndingSoon, GUARANTEE_LABEL, LABELS, FEEDBACK_LABEL, IV_TODO, ivTodoKey, todoKey };
+const TIMESHEETS_LABEL = 'Timesheets to approve';
+
+module.exports = { TIMESHEETS_LABEL, build, matches, scopeFor, joiningUnconfirmed, placementScopeFor, JOINING_LABEL, guaranteeEndingSoon, GUARANTEE_LABEL, LABELS, FEEDBACK_LABEL, IV_TODO, ivTodoKey, todoKey };

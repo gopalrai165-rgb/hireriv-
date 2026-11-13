@@ -2982,7 +2982,7 @@ app.get('/admin', adminAuth, (req, res) => {
   }
   if (tab === 'placements') {
     const all = billing.read().map(billing.describe);
-    const view = ['awaiting', 'joining', 'guarantee', 'guarantee-ending', 'to-invoice', 'contracts', 'unpaid', 'overdue'].includes(req.query.view) ? req.query.view : '';
+    const view = ['awaiting', 'joining', 'guarantee', 'guarantee-ending', 'to-invoice', 'contracts', 'timesheets', 'unpaid', 'overdue'].includes(req.query.view) ? req.query.view : '';
     const mineOrOpen = teamTodo.placementScopeFor(req.admin);
     const test = {
       awaiting: (p) => p.status === 'Awaiting joining',
@@ -2992,10 +2992,11 @@ app.get('/admin', adminAuth, (req, res) => {
       'guarantee-ending': (p) => teamTodo.guaranteeEndingSoon(p) && mineOrOpen(p),
       ...PLACEMENT_MONEY,
       contracts: (p) => p.feeMode === 'monthly',
+      timesheets: (p) => teamTimesheets(p).length > 0,
     }[view];
     const hired = unplacedHires(applications, new Set(all.map((p) => p.appId)));
     const { rows, pager } = pageOf(test ? all.filter(test) : all);
-    return res.render('admin', { ...locals, rows, pager, view, sum: billing.summary(all), statuses: billing.STATUSES, inr: billing.inr, formatYmd: placements.formatYmd, unrecorded: hired, joiningLabel: { joining: teamTodo.JOINING_LABEL, 'guarantee-ending': teamTodo.GUARANTEE_LABEL }[view] || '', joiningHint: view === 'joining' ? 'Call the candidate or client, then set Joined or Did not join.' : 'Call the candidate and the client to check all is well. If they leave, set Left in guarantee and record a replacement.', everyoneJoining: agencyRoles.can(req.admin, 'workload.view'), clientById: Object.fromEntries(clients.read().map((c) => [c.id, c])), nameById: Object.fromEntries(all.map((p) => [p.id, p.candidateName])), monthLabel: billing.monthLabel });
+    return res.render('admin', { ...locals, rows, pager, view, sum: billing.summary(all), statuses: billing.STATUSES, inr: billing.inr, formatYmd: placements.formatYmd, unrecorded: hired, joiningLabel: { joining: teamTodo.JOINING_LABEL, 'guarantee-ending': teamTodo.GUARANTEE_LABEL, timesheets: teamTodo.TIMESHEETS_LABEL }[view] || '', joiningHint: { joining: 'Call the candidate or client, then set Joined or Did not join.', timesheets: 'These clients aren’t on the client portal, so an Admin approves: open Bill a month for the month of the week.' }[view] || 'Call the candidate and the client to check all is well. If they leave, set Left in guarantee and record a replacement.', everyoneJoining: view === 'timesheets' || agencyRoles.can(req.admin, 'workload.view'), clientById: Object.fromEntries(clients.read().map((c) => [c.id, c])), nameById: Object.fromEntries(all.map((p) => [p.id, p.candidateName])), monthLabel: billing.monthLabel });
   }
   if (tab === 'settings') return res.render('admin', { ...locals, rows: [], form: { ...site, jobCategories: jobCategories(), jobLocations: site.jobLocations || DEFAULT_JOB_LOCATIONS }, errors: [], social: SOCIAL, billingForm: placements.billingOf(site), retentionPreview: retentionPreviews(), backups: { status: backups.status(), drill: backups.drillStatus(), list: backups.list(), dir: backups.dir, keep: backups.keep } });
   if (tab === 'hire-requests') {
@@ -3042,6 +3043,12 @@ function unplacedHires(applications, placed = new Set(billing.read().map((p) => 
   return applications.filter((a) => a.status === 'Hired' && !a.duplicateOf && !a.withdrawnAt && !companyIds.has(a.jobId) && !placed.has(a.id));
 }
 // The Placements tab's money filters, shared with "What needs you" so both list the same ones.
+// Contract timesheets the team approves: clients not on the portal can't, so an Admin does (timesheets.js).
+const clientOnPortal = (p) => Boolean(p.employerId) && clients.read().some((c) => c.id === p.employerId && c.active);
+const teamTimesheets = (p) => (p.feeMode === 'monthly' && !clientOnPortal(p) ? (p.timesheets || []).filter((t) => t.status === 'Submitted') : []);
+// One entry per placement with some waiting: how many, and the month of the oldest (for Bill a month).
+const timesheetsToApprove = (list) => list.map((p) => ({ p, waiting: teamTimesheets(p) })).filter((x) => x.waiting.length)
+  .map(({ p, waiting }) => ({ id: p.id, count: waiting.length, month: waiting.map((t) => t.week).sort()[0].slice(0, 7) }));
 const PLACEMENT_MONEY = {
   'to-invoice': (p) => billing.needsInvoice(p),
   unpaid: (p) => p.invoices.some((x) => ['Unpaid', 'Part paid'].includes(x.inv.status)),
@@ -3049,7 +3056,7 @@ const PLACEMENT_MONEY = {
 };
 // The team's "What needs you" for one person (dashboard and the morning email).
 function teamTodoFor(user, applications = db.snapshot('applications'), now = Date.now()) {
-  return teamTodo.build({ user, apps: applications, jobs, ownerOf: appOwner, tabs: tabsFor(user), enquiries: readSubmissions('hire-requests').filter(hireOverdue), placed: new Set(billing.read().map((p) => p.appId)), placements: billing.read().map(billing.describe), money: placementMoney(), now });
+  return teamTodo.build({ user, apps: applications, jobs, ownerOf: appOwner, tabs: tabsFor(user), enquiries: readSubmissions('hire-requests').filter(hireOverdue), placed: new Set(billing.read().map((p) => p.appId)), placements: billing.read().map(billing.describe), money: placementMoney(), timesheets: timesheetsToApprove(billing.read()), now });
 }
 // The list for a team member who asked for the morning email, or null when there is nothing (or they left).
 function teamTodoForRecipient(userId, now = Date.now()) {
