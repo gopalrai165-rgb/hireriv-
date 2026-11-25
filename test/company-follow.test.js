@@ -58,7 +58,7 @@ test('following saves an instant search for the company, once; the page and the 
 });
 
 test('a new job from the company is emailed to followers; other companies\' jobs are not', async () => {
-  const base = { mode: 'On-site', type: 'Full-time', category: 'Technology', experience: '', salary: '', description: 'Work with us.', skills: '', responsibilities: 'Do the work', location: 'Pune' };
+  const base = { verifiedByHireriv: '1', mode: 'On-site', type: 'Full-time', category: 'Technology', experience: '', salary: '', description: 'Work with us.', skills: '', responsibilities: 'Do the work', location: 'Pune' };
   await srv.request('/admin/jobs', { method: 'POST', cookie: admin, form: { ...base, title: 'Other Firm Clerk', company: 'Other Firm' } });
   await srv.request('/admin/jobs', { method: 'POST', cookie: admin, form: { ...base, title: 'Old Co Packer', company: 'Old Co' } });
   await srv.waitForEmail((m) => m.includes('To: asha@example.in') && m.includes('Old Co Packer'));

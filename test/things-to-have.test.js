@@ -74,7 +74,7 @@ test('the API filters and describes them', async () => {
 
 test('the team sets them on the job form', async () => {
   assert.match(await (await srv.request('/admin/jobs/new', { cookie: admin })).text(), /name="bring" value="licence"/);
-  const form = { ...base, skills: 'Packing', responsibilities: '', title: 'Store Helper', bring: ['smartphone'] };
+  const form = { verifiedByHireriv: '1', ...base, skills: 'Packing', responsibilities: '', title: 'Store Helper', bring: ['smartphone'] };
   delete form.posted; delete form.alertsSentAt;
   const saved = await srv.request('/admin/jobs/hr-603', { method: 'POST', cookie: admin, form });
   assert.ok(saved.status < 400, String(saved.status));

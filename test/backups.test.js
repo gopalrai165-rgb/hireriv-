@@ -129,6 +129,9 @@ test('a failed copy of the uploads keeps the database backup and is reported', (
   assert.ok(r.uploadsError);
   assert.match(b.warning(), /did not copy the uploaded files/);
   assert.deepEqual(logged, ['Backup of uploaded files failed']);
+  const drill = b.restoreTest();
+  assert.equal(drill.ok, false);
+  assert.match(drill.error, /no uploads manifest/);
   db.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -1,0 +1,32 @@
+<nav class="pipeline" aria-label="Support requests by status">
+  <% [['', 'All requests']].concat(supportStatuses.map(function (value) { return [value, value]; })).forEach(function (item) { %>
+    <a class="pill<%= status === item[0] ? ' active' : '' %>" href="/admin?tab=contacts<%= item[0] ? '&status=' + encodeURIComponent(item[0]) : '' %>"<%- status === item[0] ? ' aria-current="true"' : '' %>><%= item[1] %></a>
+  <% }) %>
+</nav>
+<% if (!rows.length) { %>
+  <div class="empty"><p>No support requests match this view.</p></div>
+<% } else { %>
+  <div class="table-wrap">
+    <table class="cards-on-phone">
+      <thead><tr><th>Received</th><th>Contact</th><th>Request</th><th>Status</th><% if (isAdmin) { %><th>Actions</th><% } %></tr></thead>
+      <tbody>
+        <% rows.forEach(function (r) { %>
+          <tr>
+            <td><%= formatDate(r.createdAt) %></td>
+            <td><b><%= r.name %></b><% if (realEmail(r.email)) { %><br><a href="mailto:<%= r.email %>"><%= r.email %></a><% } %><% if (r.phone) { %><br><a href="tel:<%= r.phone %>"><%= r.phone %></a><% } %></td>
+            <td><b><%= r.subject || 'General enquiry' %></b><p><%= r.message %></p></td>
+            <td>
+              <form method="post" action="/admin/contacts/<%= r.id %>/status" class="inline-form">
+                <input type="hidden" name="filter" value="<%= status %>">
+                <label class="sr-only" for="support-<%= r.id %>">Support status for <%= r.name %></label>
+                <select id="support-<%= r.id %>" name="status"><% supportStatuses.forEach(function (value) { %><option<%= (r.supportStatus || 'Open') === value ? ' selected' : '' %>><%= value %></option><% }) %></select>
+                <button class="btn btn-sm btn-outline">Save</button>
+              </form>
+            </td>
+            <% if (isAdmin) { %><td><form method="post" action="/admin/contacts/<%= r.id %>/delete" data-confirm="Delete this support request?"><button class="btn btn-sm btn-danger">Delete</button></form></td><% } %>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>

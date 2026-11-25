@@ -20,7 +20,11 @@ const settings = (extra) => ({
 const LOGO = /<p class="footer-parent"><span class="small">A Raigozen company<\/span><img src="\/img\/raigozen-logo\.png" alt="Raigozen" width="180" height="42" loading="lazy" decoding="async"><\/p>/;
 
 test('every page footer shows the Raigozen logo, and the image is small', async () => {
-  for (const p of ['/', '/jobs', '/about', '/contact', '/account/login']) assert.match(await page(p), LOGO, p);
+  for (const p of ['/', '/jobs', '/about', '/contact', '/account/login']) {
+    const html = await page(p);
+    assert.match(html, LOGO, p);
+    assert.match(html, /Hireriv &mdash; A Brand of Raigozen Private Limited/, p);
+  }
   const img = await srv.request('/img/raigozen-logo.png');
   assert.equal(img.status, 200);
   assert.match(img.headers.get('content-type'), /image\/png/);

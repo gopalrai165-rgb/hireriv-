@@ -209,10 +209,11 @@ function tsQuery(q, words) {
 }
 
 // Builds the parameterised query. `levels` are the experience levels, from search.js.
-function searchSql(f, { page, size, levels, words }) {
+function searchSql(f, { page, size, levels, words, hiddenIds = [] }) {
   const where = ["j.status = 'open'", 'NOT j.is_sample', "(j.closes_on IS NULL OR j.closes_on >= (now() AT TIME ZONE 'Asia/Kolkata')::date)"];
   const params = [];
   const p = (v) => { params.push(v); return `$${params.length}`; };
+  if (hiddenIds.length) where.push(`j.id <> ALL(${p(hiddenIds)}::text[])`);
   let rank = '1';
   const hasTerms = words(f.q).length > 0;
   if (hasTerms) {
@@ -470,8 +471,8 @@ function create(opts) {
     // Up to date and usable for searching.
     usable: () => ready && !lastError,
     // { ids, total, sort }, or null when Postgres can't run this search.
-    async search(f, { page, size }) {
-      const q = searchSql(f, { page, size, levels: opts.levels, words: opts.words });
+    async search(f, { page, size, hiddenIds }) {
+      const q = searchSql(f, { page, size, hiddenIds, levels: opts.levels, words: opts.words });
       if (!q) return null;
       const { rows } = await pool.query(q.text, q.params);
       return { ids: rows.map((r) => r.id), total: rows.length ? Number(rows[0].total) : await this.count(q, page), sort: q.sort };

@@ -22,17 +22,23 @@ const freePort = () =>
 // `seed` pre-fills collections (e.g. { jobs: [...] }) before the server starts.
 // The test jobs in test/fixtures/jobs.json load as real jobs (so tests can apply to
 // them) unless `sampleJobs` is set, which starts like a fresh install (no jobs).
-async function startServer(env = {}, seed = {}, { sampleJobs = false, startSeconds = 10 } = {}) {
-  if (!seed.jobs && !sampleJobs) {
+// Unlinked test vacancies are verified by Hireriv unless a fixture opts out.
+async function startServer(env = {}, seed = {}, { sampleJobs = false, startSeconds = 10, restoreFrom } = {}) {
+  if (!seed.jobs && !sampleJobs && !restoreFrom) {
     const starter = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'fixtures', 'jobs.json'), 'utf8'));
     seed = { ...seed, jobs: starter.map((j) => ({ ...j, sample: false })) };
   }
+  if (seed.jobs) seed = { ...seed, jobs: seed.jobs.map((j) => ({ verifiedByHireriv: true, ...j })) };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hireriv-test-'));
   const port = await freePort();
   const base = `http://localhost:${port}`;
   const paths = { dir, db: path.join(dir, 'test.db'), uploads: path.join(dir, 'uploads'), outbox: path.join(dir, 'outbox') };
   fs.mkdirSync(paths.uploads, { recursive: true });
-  if (Object.keys(seed).length) {
+  if (restoreFrom) {
+    const manifest = JSON.parse(fs.readFileSync(restoreFrom.replace(/\.db$/, '.uploads.json'), 'utf8'));
+    fs.copyFileSync(restoreFrom, paths.db);
+    require('../backups').restoreUploads(manifest, path.join(path.dirname(restoreFrom), 'uploads'), paths.uploads);
+  } else if (Object.keys(seed).length) {
     const store = require('../db').open(paths.db);
     for (const [collection, list] of Object.entries(seed)) store.replaceAll(collection, list);
     store.close();

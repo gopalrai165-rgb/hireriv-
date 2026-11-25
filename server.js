@@ -3,6 +3,8 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+// New database, outbox and upload files are private to the service account.
+if (process.platform !== 'win32') process.umask(0o077);
 const { createMailer } = require('./mailer');
 const { open: openDb } = require('./db');
 const seo = require('./seo');
@@ -352,9 +354,10 @@ function saveJobs() {
 const jobStatsCache = new Map();
 function fromJobs(name, fn) {
   const hit = jobStatsCache.get(name);
-  if (hit && hit.version === jobsVersion && hit.at > Date.now() - 60000) return hit.value;
+  const day = todayIst();
+  if (hit && hit.version === jobsVersion && hit.day === day && hit.at > Date.now() - 60000) return hit.value;
   const value = fn();
-  jobStatsCache.set(name, { version: jobsVersion, at: Date.now(), value });
+  jobStatsCache.set(name, { version: jobsVersion, day, at: Date.now(), value });
   return value;
 }
 // A job by id without searching the list (the admin pages ask once per
@@ -369,10 +372,11 @@ function jobWithId(id) {
 }
 
 // Open, and not past its closing date (the hourly check closes it for good).
-const isLive = (j) => j.status === 'open' && !(j.closesOn && j.closesOn < todayIst());
-// Employer drafts, jobs waiting for the team's review, rejected and paused ones are never public.
-const UNPUBLISHED = ['draft', 'pending', 'rejected', 'paused'];
-const isPublicJob = (j) => !UNPUBLISHED.includes(j.status);
+const isOpen = (j) => j.status === 'open' && !(j.closesOn && j.closesOn < todayIst());
+const verifiedVacancy = (j) => j.employerId ? verifiedEmployer(j) : j.verifiedByHireriv === true;
+const isPublicJob = (j) => !isSample(j) && !j.moderation?.locked && verifiedVacancy(j) && ['open', 'closed'].includes(j.status);
+const isLive = (j) => isOpen(j) && isPublicJob(j);
+db.onChange((collection) => { if (collection === 'employers') jobsVersion++; });
 const openJobs = () => jobs.filter(isLive);
 const todayIst = () => istDay();
 // Open jobs with no closing date are flagged in admin after this many days.
@@ -872,13 +876,15 @@ app.locals.feedbackSummary = interviews.feedbackSummary;
 // despite the 1-hour static cache. Outside production the fingerprint follows
 // edits to the files, so a stylesheet change shows on the next refresh
 // without restarting the server.
-const ASSET_FILES = ['public/css/style.css', 'public/js/main.js'].map((f) => path.join(__dirname, f));
+const ASSET_FILES = ['public/css/style.css', 'public/js/main.js', 'public/img/icons/icon-192.png'].map((f) => path.join(__dirname, f));
 const assetFingerprint = { stamp: '', value: '' };
 function currentAssetVersion() {
   const stamp = ASSET_FILES.map((f) => fs.statSync(f).mtimeMs).join(':');
   if (stamp !== assetFingerprint.stamp) {
     assetFingerprint.stamp = stamp;
-    assetFingerprint.value = crypto.createHash('sha1').update(ASSET_FILES.map((f) => fs.readFileSync(f)).join('')).digest('hex').slice(0, 10);
+    const hash = crypto.createHash('sha1');
+    for (const file of ASSET_FILES) hash.update(fs.readFileSync(file));
+    assetFingerprint.value = hash.digest('hex').slice(0, 10);
   }
   return assetFingerprint.value;
 }
@@ -926,7 +932,7 @@ const og = ogImages.create({ baseUrl: BASE_URL });
 const sendPng = (res) => (png) => res.type('image/png').set('Cache-Control', 'public, max-age=604800').send(png);
 app.get('/og/site.png', (req, res, next) => og.site(site).then(sendPng(res), next));
 app.get('/og/jobs/:id.png', (req, res, next) => {
-  const job = jobs.find((j) => j.id === req.params.id && isPublicJob(j));
+  const job = jobs.find((j) => j.id === req.params.id && isLive(j));
   if (!job) return next();
   og.job(job, site).then(sendPng(res), next);
 });
@@ -1739,10 +1745,11 @@ app.get('/jobs/industry/:slug', (req, res, next) => {
 
 app.get('/jobs/remote', (req, res) => res.redirect(301, '/jobs/work-from-home'));
 app.get('/jobs/:id', (req, res, next) => {
-  const job = findJobBySlug(jobs.filter(isPublicJob), req.params.id);
+  const job = findJobBySlug(jobs, req.params.id);
   if (!job) return next();
-  // Removed by trust & safety: gone, not just closed.
-  if (job.moderation && job.moderation.locked && job.moderation.state === 'removed') return res.status(410).render('thanks', { title: 'Listing removed', page: 'jobs', ok: false, message: 'This listing was removed because it did not meet our rules. See open jobs for current vacancies.', noindex: true });
+  if (job.moderation?.locked && job.moderation.state === 'removed') return res.status(410).render('thanks', { title: 'Listing removed', page: 'jobs', ok: false, message: 'This listing was removed. See open jobs for current vacancies.', noindex: true });
+  if (!isPublicJob(job)) return next();
+  if (!isLive(job)) return res.status(410).render('thanks', { title: 'Vacancy closed', page: 'jobs', ok: false, message: 'This role is closed. See open jobs for current vacancies.', noindex: true });
   // An old title in the address (the job was renamed) moves to the current one.
   if (req.params.id !== job.id && req.params.id !== jobPath(job).slice(6)) {
     const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
@@ -1820,12 +1827,12 @@ function similarJobs(job, n = 4) {
 }
 
 // Saved jobs live in the visitor's browser (localStorage); the page asks the
-// server to render cards for those ids. Closed jobs stay listed so people see why.
+// server to render cards for the vacancies still available.
 app.get('/saved', (req, res) => res.render('saved', { title: 'Saved jobs', page: 'saved', noindex: true }));
 
 app.get('/saved/cards', (req, res) => {
   const ids = String(req.query.ids || '').split(',').filter((id) => /^[A-Za-z0-9_-]{1,40}$/.test(id)).slice(0, 100);
-  const list = ids.map((id) => jobs.find((j) => j.id === id && isPublicJob(j))).filter(Boolean);
+  const list = ids.map((id) => jobs.find((j) => j.id === id && isLive(j))).filter(Boolean);
   res.set('X-Robots-Tag', 'noindex').render('partials/saved-cards', { list });
 });
 
@@ -2004,8 +2011,8 @@ app.get('/blog/:slug', (req, res, next) => {
 
 // ---------- form endpoints ----------
 // Saves an application, or updates this person's earlier one for the same job
-// instead of creating a second candidate. People are matched by email, or by
-// phone when either application has no email. Someone who withdrew and comes
+// instead of creating a second candidate. People are matched by email or
+// normalized phone number. Someone who withdrew and comes
 // back gets a fresh application.
 const APPLICATION_FIELDS = ['name', 'email', 'phone', 'skills', 'experience', 'location', 'noticePeriod', 'linkedin', 'message'];
 // `announce` sends the candidate's confirmation and the team's copy (forms the
@@ -2016,44 +2023,51 @@ async function saveApplication(data, file, job, extra = {}, { announce = false }
   const resumeText = file ? await resumes.extractText(file.path, file.originalname) : '';
   const found = resumes.analyze(resumeText, allJobSkills());
   if (!data.skills && found.skills.length) data.skills = found.skills.join(', ');
-  const list = readSubmissions('applications');
-  const sameJob = (a) => (a.jobId || '') === (job ? job.id : data.jobId || '');
+  if (announce && job && (!isLive(job) || jobWithId(job.id) !== job)) {
+    if (file) fs.unlink(file.path, () => {});
+    throw Object.assign(new Error('This job is no longer accepting applications.'), { code: 'JOB_UNAVAILABLE' });
+  }
+  const jobId = job ? job.id : data.jobId || 'general';
   const email = String(data.email || '').toLowerCase();
   const tel = phoneKey(data.phone);
-  const samePerson = (a) => (email && String(a.email || '').toLowerCase() === email) || ((!email || !a.email) && tel && phoneKey(a.phone) === tel);
-  const prev = list.find((a) => !a.withdrawnAt && !a.duplicateOf && sameJob(a) && samePerson(a));
-  if (prev) {
-    for (const k of APPLICATION_FIELDS) if (data[k]) prev[k] = data[k];
-    if (data.screening) prev.screening = data.screening;
-    if (file) {
-      if (prev.resume) fs.unlink(path.join(UPLOADS_DIR, path.basename(prev.resume)), () => {});
-      Object.assign(prev, { resume: file.filename, resumeText, resumeSkills: found.skills });
-    }
-    const now = new Date().toISOString();
-    Object.assign(prev, { updatedAt: now, reapplied: [...(prev.reapplied || []), now].slice(-20) });
-    db.transaction(() => {
-      writeSubmissions('applications', list);
-      if (announce) events.applicationSubmitted(prev, job, { updated: true });
-    });
-    return { app: prev, updated: true };
-  }
-  const record = { ...data, jobTitle: job ? job.title : 'General application', resume: file ? file.filename : '', resumeText, resumeSkills: found.skills, status: 'New', notes: '', ...extra };
+  let oldResume;
+  let result;
   try {
-    const saved = db.transaction(() => {
-      const s = saveSubmission('applications', record);
-      if (announce) events.applicationSubmitted(s, job);
-      if (job) events.newApplication(s, job, (skillMatch(s, job) || {}).score);
-      return s;
+    result = db.transaction(() => {
+      const existing = readSubmissions('applications').filter((a) => !a.withdrawnAt && !a.duplicateOf && (a.jobId || 'general') === jobId);
+      const byEmail = email && existing.find((a) => String(a.email || '').toLowerCase() === email);
+      // General submissions also back account registration, where distinct
+      // email accounts can share a phone number.
+      const byPhone = tel && existing.find((a) => (job || !email || !a.email) && phoneKey(a.phone) === tel);
+      const prev = byEmail || byPhone;
+      if (prev) {
+        // A duplicate with conflicting contact details cannot overwrite the original.
+        if (extra.oneClick || (prev.email && !byEmail) || (byEmail && byPhone && byEmail !== byPhone)) return { app: prev, updated: true, duplicate: true };
+        for (const k of APPLICATION_FIELDS) if (data[k]) prev[k] = data[k];
+        if (data.screening) prev.screening = data.screening;
+        if (file) {
+          oldResume = prev.resume;
+          Object.assign(prev, { resume: file.filename, resumeText, resumeSkills: found.skills });
+        }
+        const now = new Date().toISOString();
+        Object.assign(prev, { updatedAt: now, reapplied: [...(prev.reapplied || []), now].slice(-20) });
+        db.update('applications', prev);
+        if (announce) events.applicationSubmitted(prev, job, { updated: true });
+        return { app: prev, updated: true };
+      }
+      const record = { ...data, jobId, jobTitle: job ? job.title : 'General application', resume: file ? file.filename : '', resumeText, resumeSkills: found.skills, status: 'New', notes: '', ...extra };
+      const saved = saveSubmission('applications', record);
+      if (announce) events.applicationSubmitted(saved, job);
+      if (job) events.newApplication(saved, job, (skillMatch(saved, job) || {}).score);
+      return { app: saved, updated: false };
     });
-    return { app: saved, updated: false };
   } catch (err) {
-    // The database's one-application-per-person rule caught a duplicate the
-    // check above missed: keep the existing application.
-    if (err.code !== 'ERR_UNIQUE') throw err;
     if (file) fs.unlink(file.path, () => {});
-    const key = applicationKey({ id: '', ...record });
-    return { app: readSubmissions('applications').find((a) => applicationKey(a) === key), updated: true, duplicate: true };
+    throw err;
   }
+  if (file && result.duplicate) fs.unlink(file.path, () => {});
+  if (oldResume) fs.unlink(path.join(UPLOADS_DIR, path.basename(oldResume)), () => {});
+  return result;
 }
 
 app.post('/api/apply', limit('apply', 6), (req, res) => {
@@ -2073,8 +2087,7 @@ app.post('/api/apply', limit('apply', 6), (req, res) => {
     const asked = screening.answersFrom(job, req.body);
     errors.push(...asked.errors);
     if (asked.answers.length) data.screening = asked.answers;
-    if (job && !isLive(job)) errors.push('this job is no longer accepting applications');
-    else if (job && isSample(job)) errors.push('this is a sample listing, not a real vacancy. Send us your details with a general application instead');
+    if ((job && !isLive(job)) || (!job && data.jobId && data.jobId !== 'general')) errors.push('this job is no longer accepting applications');
     if (errors.length) {
       if (req.file) fs.unlink(req.file.path, () => {});
       siteAnalytics.track('form-rejected', 'Application', req);
@@ -2082,18 +2095,20 @@ app.post('/api/apply', limit('apply', 6), (req, res) => {
     }
     resumeCheck.vet(req.file).then((bad) => {
       if (bad) return respond(req, res, [bad]);
-      return saveApplication(data, req.file, job, job ? candidateAccounts.referralFor(req, data.email, data.phone) : {}, { announce: true }).then(({ updated }) => {
+      return saveApplication(data, req.file, job, job ? candidateAccounts.referralFor(req, data.email, data.phone) : {}, { announce: true }).then(({ updated, duplicate }) => {
       if (!updated) siteAnalytics.track('application-submitted', job ? WORK_KINDS.find((w) => w.key === workOf(job)).label : 'General application', req);
       siteAnalytics.track('application-language', req.locale, req);
       const first = data.name.split(' ')[0];
       // English stays as before; other languages use the locale's messages.
       const said = (key, en, vars) => (req.locale === i18n.DEFAULT ? en : req.t.t(key, vars));
+      if (duplicate) return respond(req, res, [], "You've already applied for this job.");
       if (updated) return respond(req, res, [], said('messages.applyUpdated', `Thanks ${first}! You'd already applied for this job, so we've updated your application with your new details.`, { first }));
       respond(req, res, [], data.email
         ? said('messages.applyEmail', `Thanks ${first}! Your application is in. A recruiter will contact you within 2 working days.`, { first })
         : said('messages.applyPhone', `Thanks ${first}! Your application is in. A recruiter will call you on ${data.phone} within 2 working days.`, { first, phone: data.phone }));
       });
     }).catch((e) => {
+      if (e.code === 'JOB_UNAVAILABLE') return respond(req, res, [e.message]);
       console.error(e);
       respond(req, res, ['Could not save your application. Please try again.']);
     });
@@ -2212,6 +2227,7 @@ app.post('/api/public/employer-inquiries', limit('hire', 5), sameOrigin, (req, r
 });
 
 const CONTACT_SUBJECTS = ['I want to hire', "I'm looking for a job", 'Partnership', 'Other'];
+const SUPPORT_STATUSES = ['Open', 'In progress', 'Resolved'];
 app.post('/api/contact', limit('contact', 5), (req, res) => {
   if (isBot(req.body)) return respond(req, res, [], "Thanks for reaching out. We'll get back to you shortly.");
   const data = clean(req.body, ['name', 'email', 'phone', 'subject', 'message']);
@@ -2236,7 +2252,7 @@ const API_MAX_LIMIT = 50;
 // A job's employer is verified when it's linked to an active client account
 // (their company and contact checked by the team when the client was added).
 function verifiedEmployer(job) {
-  const c = job.employerId && clients.read().find((x) => x.id === job.employerId);
+  const c = job.employerId && db.where('employers', 'id', job.employerId, { limit: 1 })[0];
   return employers.isApproved(c);
 }
 const publicJob = (j) => ({
@@ -2293,8 +2309,7 @@ async function jobsApi(req, res) {
   const page = int('page', 1, 1000);
   const size = int('limit', JOBS_PAGE_SIZE, API_MAX_LIMIT);
   if (errors.length) return res.status(400).json({ ok: false, errors });
-  const live = openJobs().filter((j) => !isSample(j));
-  const send = (total, sort, list, corrected) => res.set('Cache-Control', 'public, max-age=60').json({
+  const send = (total, sort, list, corrected) => res.set('Cache-Control', 'no-cache').json({
     ok: true, total, page, limit: size, pages: Math.max(1, Math.ceil(total / size)), sort, ...(corrected ? { correctedQuery: corrected } : {}), jobs: list.map(publicJob),
   });
   // Postgres when it's connected and up to date; the same search in memory otherwise.
@@ -2302,24 +2317,27 @@ async function jobsApi(req, res) {
     if (!(pg && pg.usable()) || filters.english || filters.walkin || filters.joining || filters.replies || filters.education || (filters.perks || []).length || (filters.without || []).length || (filters.needs || []).length || filters.area) return null;
     try {
       await pg.flush();
-      const found = pg.usable() && (await pg.search(filters, { page, size }));
-      if (!found) return null;
+      const version = jobsVersion;
+      const day = todayIst();
+      const hiddenIds = jobs.filter((j) => j.status === 'open' && !isPublicJob(j)).map((j) => j.id);
+      const found = pg.usable() && (await pg.search(filters, { page, size, hiddenIds }));
+      if (!found || version !== jobsVersion || day !== todayIst()) return null;
       const byId = new Map(jobs.map((j) => [j.id, j]));
-      return { total: found.total, sort: found.sort, list: found.ids.map((id) => byId.get(id)).filter((j) => j && isLive(j) && !isSample(j)) };
+      return { total: found.total, sort: found.sort, list: found.ids.map((id) => byId.get(id)).filter((j) => j && isLive(j)) };
     } catch (err) {
       console.error(`Postgres search failed, used the built-in search: ${err.message}`);
       return null;
     }
   };
   const inMemory = (filters) => {
-    const found = findJobs(live, filters);
+    const found = findJobs(openJobs(), filters);
     return { total: found.jobs.length, sort: found.sort, list: found.jobs.slice((page - 1) * size, page * size) };
   };
   const run = async (filters) => (await viaPg(filters)) || inMemory(filters);
   let r = await run(f);
   let corrected = null;
   if (!r.total) {
-    const better = correctedFilters(live, f);
+    const better = correctedFilters(openJobs(), f);
     const retry = better && (await run(better));
     if (retry && retry.total) { r = retry; corrected = better.q; }
   }
@@ -2331,7 +2349,7 @@ app.get('/api/jobs', limit('job-search', 120, 60 * 1000), (req, res) => jobsApi(
 app.get('/api/suggest', limit('job-suggest', 240, 60 * 1000), (req, res) => {
   const pool = fromJobs('suggest', () => suggest.buildPool({ jobs: openJobs().filter((j) => !isSample(j)), cities: jobLocations(), categories: jobCategories() }));
   const items = suggest.suggestions(String(req.query.q || ''), { pool, translate: (q) => i18n.searchTerms(q) });
-  res.set('Cache-Control', 'public, max-age=60').json({ items });
+  res.set('Cache-Control', 'public, no-cache').json({ items });
 });
 
 // ---------- public website API (/api/public/*) ----------
@@ -2397,6 +2415,7 @@ const REPORT_REASONS = ['Looks fake or like a scam', 'Asks candidates to pay mon
 app.post('/api/jobs/:id/report', limit('job-report', 5), (req, res, next) => {
   const job = jobs.find((j) => j.id === req.params.id);
   if (!job) return next();
+  if (!isLive(job)) return next();
   const thanks = 'Thanks for telling us. Our team will check this job within one working day.';
   if (isBot(req.body)) return respond(req, res, [], thanks);
   const data = clean(req.body, ['reason', 'details', 'email']);
@@ -2418,7 +2437,7 @@ app.post('/api/jobs/:id/report', limit('job-report', 5), (req, res, next) => {
 // with instant alerts and email-only alerts now, daily and weekly ones in
 // their next email (job-recommendations.js).
 function sendJobAlerts(job) {
-  if (job.status !== 'open' || job.alertsSentAt || isSample(job)) return 0;
+  if (!isLive(job) || job.alertsSentAt) return 0;
   job.alertsSentAt = new Date().toISOString();
   return recommendations.dispatch(job);
 }
@@ -2547,7 +2566,7 @@ const TAB_GROUPS = [
   ['Content', ['blog', 'templates']],
   ['Admin', ['settings', 'team', 'activity']],
 ];
-const TAB_LABELS = { 'hire-requests': 'Hire requests', 'job-alerts': 'Job alerts', 'job-reports': 'Reported jobs' };
+const TAB_LABELS = { clients: 'Employers', 'hire-requests': 'Employer enquiries', contacts: 'Support requests', 'job-alerts': 'Job alerts', 'job-reports': 'Reported jobs' };
 const ADMIN_TABS = ['dashboard', 'reports', 'jobs', 'talent', 'interviews', 'placements', 'clients', ...FORM_TYPES, 'templates', 'blog', 'settings', 'team', 'activity'];
 // Recruiters don't see these tabs.
 const ADMIN_ONLY_TABS = ['settings', 'team', 'activity'];
@@ -2939,7 +2958,6 @@ app.get('/admin', adminAuth, (req, res) => {
   if (tab === 'applications') {
     const placedApps = new Set(billing.read().map((p) => p.appId));
     const statusOf = (a) => a.status || 'New';
-    const statusCounts = Object.fromEntries(APP_STATUSES.map((s) => [s, totals.count(s)]));
     const status = APP_STATUSES.includes(req.query.status) ? req.query.status : '';
     const sort = req.query.sort === 'match' ? 'match' : '';
     const owner = ownerFilter(req);
@@ -2947,18 +2965,30 @@ app.get('/admin', adminAuth, (req, res) => {
     // (or for every row when sorting by it): with tens of thousands of
     // applications, matching them all on every page view took seconds.
     const jobById = new Map(jobs.map((j) => [j.id, j]));
+    const jobId = String(req.query.jobId || '');
+    const selectedJob = jobId ? jobById.get(jobId) : null;
+    if (jobId && !selectedJob) return res.status(404).render('404', { title: 'Job not found', page: 'admin', noindex: true });
     const matchOf = (a) => skillMatch(a, jobById.get(a.jobId));
     // From the dashboard's list of what needs attention.
     const todo = agencyRoles.can(req.admin, 'candidates.message') ? teamTodo.todoKey(req.query.todo) : '';
     const inTodoScope = todo ? teamTodo.scopeFor(req.admin, jobs, appOwner) : null;
-    let all = (status ? applications.filter((a) => statusOf(a) === status) : applications)
+    const scoped = (selectedJob ? applications.filter((a) => a.jobId === selectedJob.id) : applications)
       .filter((a) => !owner || matchesOwner(appOwner(a), owner, req.admin))
       .filter((a) => !todo || teamTodo.matches(todo, a, inTodoScope, Date.now(), placedApps));
+    const byStatus = selectedJob ? {} : totals.byStatus;
+    if (selectedJob) {
+      for (const a of scoped) {
+        const stage = statusOf(a);
+        byStatus[stage] = (byStatus[stage] || 0) + 1;
+      }
+    }
+    const statusCounts = Object.fromEntries(APP_STATUSES.map((s) => [s, byStatus[s] || 0]));
+    let all = status ? scoped.filter((a) => statusOf(a) === status) : scoped;
     if (sort) all = all.map((a) => ({ ...a, match: matchOf(a) })).sort((a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1));
     const { rows: page, pager } = pageOf(all);
     const rows = page.map((a) => ({ ...a, owner: appOwner(a), match: sort ? a.match : matchOf(a), employerRuns: hiring.selfManaged(jobById.get(a.jobId)) }));
     for (const a of rows) a.timeline = history.timeline(a); // only for the rows on screen
-    return res.render('admin', { ...locals, rows, pager, owner, todoLabel: teamTodo.LABELS[todo] || '', statuses: APP_STATUSES, statusCounts, status, sort, clientOptions: clients.read().filter((c) => c.active), placedApps, templates: templates.read(), backUrl: req.originalUrl.replace(/&msg=[^&]*/, ''), jobClient: Object.fromEntries(jobs.map((j) => [j.id, j.employerId || ''])) });
+    return res.render('admin', { ...locals, rows, pager, owner, selectedJob, applicationCount: selectedJob ? scoped.length : counts.applications, todoLabel: teamTodo.LABELS[todo] || '', statuses: APP_STATUSES, statusCounts, status, sort, clientOptions: clients.read().filter((c) => c.active), placedApps, templates: templates.read(), backUrl: req.originalUrl.replace(/&msg=[^&]*/, ''), jobClient: Object.fromEntries(jobs.map((j) => [j.id, j.employerId || ''])) });
   }
   if (tab === 'blog') return res.render('admin', { ...locals, rows: posts });
   if (tab === 'clients') {
@@ -2970,16 +3000,16 @@ app.get('/admin', adminAuth, (req, res) => {
     const up = interviews.upcoming(teamIvApps);
     const upIds = new Set(up.map((u) => u.id));
     const past = interviews.allInterviews(teamIvApps).filter((iv) => !upIds.has(iv.id)).sort((a, b) => b.at.localeCompare(a.at));
-    const companyUpcoming = interviews.upcoming(totals.withInterviews.filter((a) => companyJobIds.has(a.jobId))).length;
+    const companyInterviews = interviews.upcoming(totals.withInterviews.filter((a) => companyJobIds.has(a.jobId)));
     // From "What needs you": only the feedback it counted (this person's and nobody's, unless they manage others).
     const ivKey = agencyRoles.can(req.admin, 'candidates.message') ? teamTodo.ivTodoKey(req.query.todo) : '';
     if (ivKey) {
       const scoped = teamIvApps.filter(teamTodo.scopeFor(req.admin, jobs, appOwner));
       const due = ivKey === 'feedback' ? interviews.feedbackDue(scoped) : [];
       const asked = ivKey === 'reschedule' ? interviews.rescheduleAsked(scoped) : [];
-      return res.render('admin', { ...locals, rows: asked, past: [], due, companyUpcoming: 0, ivTodo: teamTodo.IV_TODO[ivKey], ivTodoKey: ivKey, formatIst: interviews.formatIst });
+      return res.render('admin', { ...locals, rows: asked, past: [], due, companyInterviews: [], ivTodo: teamTodo.IV_TODO[ivKey], ivTodoKey: ivKey, formatIst: interviews.formatIst });
     }
-    return res.render('admin', { ...locals, rows: up, past, due: interviews.feedbackDue(teamIvApps), companyUpcoming, ivTodo: '', ivTodoKey: '', formatIst: interviews.formatIst });
+    return res.render('admin', { ...locals, rows: up, past, due: interviews.feedbackDue(teamIvApps), companyInterviews, ivTodo: '', ivTodoKey: '', formatIst: interviews.formatIst });
   }
   if (tab === 'placements') {
     const all = billing.read().map(billing.describe);
@@ -3008,8 +3038,16 @@ app.get('/admin', adminAuth, (req, res) => {
     const shown = enquiryStats.filter(all, f, { isOverdue: hireOverdue, me: req.admin.id });
     const { rows, pager } = pageOf(shown);
     const stats = enquiryStats.summarise(all, { isOverdue: hireOverdue, period: f.period });
-    const filtered = Boolean(f.q || f.status || f.owner || f.waiting);
-    return res.render('admin', { ...locals, rows, pager, f, stats, filtered, matching: shown.length, totalRequests: all.length, periods: enquiryStats.PERIODS, formatHours: enquiryStats.formatHours, ownerName: (id) => (members.find((m) => m.id === id) || {}).name || '' });
+    const today = todayIst();
+    const due = all.filter((h) => enquiryStats.dueForFollowUp(h, today)).length;
+    const filtered = Boolean(f.q || f.status || f.owner || f.waiting || f.due);
+    return res.render('admin', { ...locals, rows, pager, f, stats, today, due, filtered, matching: shown.length, totalRequests: all.length, periods: enquiryStats.PERIODS, formatHours: enquiryStats.formatHours, ownerName: (id) => (members.find((m) => m.id === id) || {}).name || '' });
+  }
+  if (tab === 'contacts') {
+    const status = SUPPORT_STATUSES.includes(req.query.status) ? req.query.status : '';
+    const all = readSubmissions('contacts');
+    const { rows, pager } = pageOf(status ? all.filter((item) => (item.supportStatus || 'Open') === status) : all);
+    return res.render('admin', { ...locals, rows, pager, status, supportStatuses: SUPPORT_STATUSES });
   }
   if (tab === 'talent') {
     const EXPERIENCE = ['Fresher', '0-1 years', '1-3 years', '3-5 years', '5-10 years', '10+ years'];
@@ -3261,6 +3299,8 @@ app.get('/admin/jobs/:id/edit', adminAuth, (req, res, next) => {
 
 app.post('/admin/jobs', adminAuth, sameOrigin, (req, res) => {
   const { job, errors } = parseJob(req.body);
+  job.verifiedByHireriv = !job.employerId && req.body.verifiedByHireriv === '1';
+  if (job.status === 'open' && !verifiedVacancy(job)) errors.push('Select a verified employer or confirm that Hireriv verified the employer and vacancy');
   if (errors.length) return res.status(400).render('admin-job', jobFormLocals(job, errors));
   const created = { id: nextJobId(), ...job, posted: todayIst() };
   jobs.push(created);
@@ -3273,6 +3313,8 @@ app.post('/admin/jobs/:id', adminAuth, sameOrigin, (req, res, next) => {
   const existing = jobs.find((j) => j.id === req.params.id);
   if (!existing) return next();
   const { job, errors } = parseJob(req.body);
+  job.verifiedByHireriv = !job.employerId && req.body.verifiedByHireriv === '1';
+  if (job.status === 'open' && !verifiedVacancy(job)) errors.push('Select a verified employer or confirm that Hireriv verified the employer and vacancy');
   if (errors.length) return res.status(400).render('admin-job', jobFormLocals({ ...job, id: existing.id }, errors));
   Object.assign(existing, job, { sample: false }); // edited by the team, so a real job now
   if (existing.status === 'open') delete existing.closedReason;
@@ -3288,6 +3330,7 @@ app.post('/admin/jobs/:id/toggle', adminAuth, sameOrigin, (req, res, next) => {
   if (job.moderation && job.moderation.locked) return res.redirect(adminUrl('jobs', `"${job.title}" was ${job.moderation.state === 'removed' ? 'removed' : 'restricted'} by trust & safety: change it from Job moderation`));
   // Drafts and jobs waiting for review go live through approval, not here.
   if (['draft', 'pending', 'rejected'].includes(job.status)) return res.redirect(adminUrl('jobs', `"${job.title}" is ${job.status === 'pending' ? 'waiting for review: approve or send it back' : 'not published yet'}`));
+  if (job.status !== 'open' && (isSample(job) || !verifiedVacancy(job))) return res.redirect(adminUrl('jobs', 'Verify the employer and vacancy before reopening this job'));
   job.status = job.status === 'open' ? 'closed' : 'open';
   if (job.status === 'open') delete job.pausedAt;
   // Reopening a job whose closing date has passed would close it again at once.
@@ -3491,7 +3534,8 @@ app.post('/admin/applications/:id/status', adminAuth, sameOrigin, (req, res, nex
     if (job && entry.ownerId && entry.ownerId !== before) events.assigned(entry, job, entry.ownerId, req.admin.id);
   });
   const back = req.body.filter && APP_STATUSES.includes(req.body.filter) ? `&status=${encodeURIComponent(req.body.filter)}` : '';
-  res.redirect(adminUrl('applications', `${entry.name} moved to ${status}${emailed ? ' (candidate emailed)' : ''}`) + back);
+  const jobFilter = req.body.jobFilter && req.body.jobFilter === entry.jobId && jobWithId(entry.jobId) ? `&jobId=${encodeURIComponent(entry.jobId)}` : '';
+  res.redirect(adminUrl('applications', `${entry.name} moved to ${status}${emailed ? ' (candidate emailed)' : ''}`) + back + jobFilter);
 });
 
 // Hiring requests: the team records where each one is (New → Contacted →
@@ -3500,11 +3544,18 @@ app.post('/admin/hire-requests/:id/follow-up', adminAuth, sameOrigin, (req, res,
   const status = String(req.body.followUp || '');
   if (!HIRE_FOLLOW_UPS.includes(status)) return res.redirect(adminUrl('hire-requests', 'Choose a follow-up status from the list'));
   const ownerId = req.body.ownerId === undefined ? undefined : String(req.body.ownerId);
+  const date = req.body.nextFollowUpOn;
+  if (date !== undefined && date !== '' && (typeof date !== 'string' || !enquiryStats.validFollowUpDay(date))) return res.redirect(adminUrl('hire-requests', 'Enter a valid next follow-up date'));
   if (ownerId && !team.members().some((m) => m.id === ownerId && m.active !== false)) return res.redirect(adminUrl('hire-requests', 'Choose a lead owner from the team'));
   const list = readSubmissions('hire-requests');
   const entry = list.find((s) => s.id === req.params.id);
   if (!entry) return next();
   const done = [];
+  const nextDate = status === 'Closed' ? '' : date;
+  if (nextDate !== undefined && (entry.nextFollowUpOn || '') !== nextDate) {
+    entry.nextFollowUpOn = nextDate || null;
+    done.push(nextDate ? `next follow-up ${nextDate}` : 'next follow-up cleared');
+  }
   if (entry.followUp !== status) {
     // The first move out of "New" is the first contact: used for response times.
     if ((entry.followUp || 'New') === 'New' && status !== 'New' && !entry.contactedAt) entry.contactedAt = new Date().toISOString();
@@ -3524,6 +3575,22 @@ app.post('/admin/hire-requests/:id/follow-up', adminAuth, sameOrigin, (req, res,
     team.log(req.admin, `Hiring request from ${entry.company}: ${done.join(', ')}`);
   }
   res.redirect(adminUrl('hire-requests', `${entry.company}: ${done.join(', ') || 'no change'}`));
+});
+
+app.post('/admin/contacts/:id/status', adminAuth, sameOrigin, (req, res, next) => {
+  const { status, filter: view } = req.body || {};
+  if (!SUPPORT_STATUSES.includes(status)) return res.status(400).send('Choose a support status from the list');
+  const entry = db.where('contacts', 'id', req.params.id, { limit: 1 })[0];
+  if (!entry) return next();
+  if ((entry.supportStatus || 'Open') !== status) {
+    Object.assign(entry, { supportStatus: status, supportUpdatedAt: new Date().toISOString(), supportUpdatedBy: req.admin.id });
+    db.transaction(() => {
+      db.update('contacts', entry);
+      team.log(req.admin, 'Support request status updated', `${entry.id}: ${status}`);
+    });
+  }
+  const filter = SUPPORT_STATUSES.includes(view) ? '&status=' + encodeURIComponent(view) : '';
+  res.redirect(adminUrl('contacts', 'Support request saved') + filter);
 });
 // Email the signed-in team member this week's enquiry summary now.
 app.post('/admin/hire-requests/summary', adminAuth, sameOrigin, limit('lead-summary', 5, 60 * 60 * 1000), (req, res) => {

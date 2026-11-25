@@ -14,6 +14,10 @@
         <h1><%= tabName(tab) %></h1>
       </div>
       <div class="admin-actions">
+        <% if (tab === 'clients' && agencyCan('verify.review')) { %><a class="btn btn-outline btn-sm" href="/admin/verifications">Company verification</a><% } %>
+        <% if (tab === 'jobs' && agencyCan('jobs.review')) { %><a class="btn btn-outline btn-sm" href="/admin/job-moderation">Job moderation</a><% } %>
+        <% if (tab === 'placements' && agencyCan('subscriptions.view')) { %><a class="btn btn-outline btn-sm" href="/admin/billing?view=payments">Online payments</a><a class="btn btn-outline btn-sm" href="/admin/billing?view=invoices">Plan and service invoices</a><% } %>
+        <% if (tab === 'contacts' && agencyCan('cases.view')) { %><a class="btn btn-outline btn-sm" href="/admin/reports">Reported cases</a><% } %>
         <% if (tab === 'jobs') { %><a class="btn btn-primary btn-sm" href="/admin/jobs/new">+ Post a job</a><% } %>
         <% if (tab === 'applications') { %><a class="btn btn-primary btn-sm" href="/admin/applications/new">+ Add candidate</a><% } %>
         <% if (tab === 'blog') { %><a class="btn btn-primary btn-sm" href="/admin/blog/new">+ Write an article</a><% } %>
@@ -22,26 +26,28 @@
     </div>
     <% if (msg) { %><p class="notice" role="status"><%= msg %></p><% } %>
 
+    <% const jobQs = tab === 'applications' && selectedJob ? '&jobId=' + encodeURIComponent(selectedJob.id) : ''; %>
     <% const ownerQs = typeof owner !== 'undefined' && owner ? '&owner=' + owner : ''; %>
     <% if (tab === 'jobs' || tab === 'applications') { %>
       <div class="pipeline owner-filter">
         <span class="muted small">Owner:</span>
         <% [['', 'Everyone'], ['me', 'Mine'], ['none', 'Unassigned']].concat(members.filter(function (u) { return u.id !== admin.id; }).map(function (u) { return [u.id, u.name]; })).forEach(function (o) { %>
-          <a class="pill<%= o[0] === (owner || '') ? ' active' : '' %>" href="/admin?tab=<%= tab %><%= o[0] ? '&owner=' + o[0] : '' %>"><%= o[1] %></a>
+          <a class="pill<%= o[0] === (owner || '') ? ' active' : '' %>" href="/admin?tab=<%= tab %><%= o[0] ? '&owner=' + o[0] : '' %><%= jobQs %>"><%= o[1] %></a>
         <% }) %>
       </div>
     <% } %>
 
     <% if (tab === 'applications' && typeof todoLabel !== 'undefined' && todoLabel) { %><p class="small">Showing: <b><%= todoLabel %></b> · <a href="/admin?tab=applications">Show everyone</a></p><% } %>
     <% if (tab === 'applications') { %>
+      <% if (selectedJob) { %><p class="small">Applications for <b><%= selectedJob.title %></b> &middot; <a href="/admin?tab=applications">View all jobs</a></p><% } %>
       <div class="pipeline">
-        <a class="pill<%= !status ? ' active' : '' %>" href="/admin?tab=applications<%= ownerQs %>">All <b><%= counts.applications %></b></a>
+        <a class="pill<%= !status ? ' active' : '' %>" href="/admin?tab=applications<%= ownerQs %><%= jobQs %>">All <b><%= applicationCount %></b></a>
         <% statuses.forEach(function (s) { %>
-          <a class="pill <%= stageClass(s) %><%= s === status ? ' active' : '' %>" href="/admin?tab=applications&status=<%= s %><%= sort ? '&sort=match' : '' %><%= ownerQs %>"><%= s %> <b><%= statusCounts[s] %></b></a>
+          <a class="pill <%= stageClass(s) %><%= s === status ? ' active' : '' %>" href="/admin?tab=applications&status=<%= s %><%= sort ? '&sort=match' : '' %><%= ownerQs %><%= jobQs %>"><%= s %> <b><%= statusCounts[s] %></b></a>
         <% }) %>
         <span class="pipeline-sort">Sort:
-          <a class="<%= !sort ? 'active' : '' %>" href="/admin?tab=applications<%= status ? '&status=' + status : '' %><%= ownerQs %>">Newest</a> ·
-          <a class="<%= sort ? 'active' : '' %>" href="/admin?tab=applications<%= status ? '&status=' + status : '' %>&sort=match<%= ownerQs %>">Best skill match</a>
+          <a class="<%= !sort ? 'active' : '' %>" href="/admin?tab=applications<%= status ? '&status=' + status : '' %><%= ownerQs %><%= jobQs %>">Newest</a> ·
+          <a class="<%= sort ? 'active' : '' %>" href="/admin?tab=applications<%= status ? '&status=' + status : '' %>&sort=match<%= ownerQs %><%= jobQs %>">Best skill match</a>
         </span>
       </div>
     <% } %>
@@ -118,7 +124,7 @@
                   <% } else if (isStaleJob(j)) { %><br><span class="pill st-screening" title="Open <%= staleDays %>+ days with no closing date. Close it if it's filled, or set a closing date.">Open <%= jobAgeDays(j) %> days</span>
                   <% } else if (j.closedReason) { %><br><span class="muted small"><%= j.closedReason %></span><% } %>
                 </td>
-                <td><a href="/admin?tab=applications"><%= applicants[j.id] || 0 %></a></td>
+                <td><a href="/admin?tab=applications&jobId=<%= encodeURIComponent(j.id) %>"><%= applicants[j.id] || 0 %></a></td>
                 <td><% const JS = { open: ['Open', 'hired'], closed: ['Closed', 'rejected'], draft: ['Employer draft', 'new'], pending: ['Needs review', 'screening'], rejected: ['Sent back', 'rejected'] }[j.status] || [j.status, 'new']; %><span class="pill st-<%= JS[1] %>"><%= JS[0] %></span><% if (j.createdBy === 'employer') { %><br><span class="muted small">Posted by employer</span><% } %></td>
                 <td class="row-actions">
                   <% if (j.status === 'pending') { %>
@@ -178,6 +184,7 @@
                 <td>
                   <form class="form status-form" method="post" action="/admin/applications/<%= r.id %>/status">
                     <input type="hidden" name="filter" value="<%= status %>">
+                    <% if (selectedJob) { %><input type="hidden" name="jobFilter" value="<%= selectedJob.id %>"><% } %>
                     <select name="status" aria-label="Status for <%= r.name %>">
                       <% statuses.forEach(function (s) { %><option<%= s === (r.status || 'New') ? ' selected' : '' %>><%= s %></option><% }) %>
                     </select>
@@ -224,6 +231,8 @@
         </table>
       </div>
 
+    <% } else if (tab === 'contacts') { %>
+      <%- include('partials/admin-support') %>
     <% } else { %>
       <% const cols = [...new Set(rows.flatMap(function (r) { return Object.keys(r); }))].filter(function (k) { return k !== 'id' && k !== 'token'; }); %>
       <div class="table-wrap">

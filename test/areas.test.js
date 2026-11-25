@@ -99,7 +99,7 @@ test('the API and the job form', async () => {
   assert.ok(spec.components.schemas.JobInput.properties.area);
 
   assert.match(await (await srv.request('/admin/jobs/new', { cookie: admin })).text(), /name="area"[^>]*list="job-areas"/);
-  const form = { ...base, skills: 'Packing', responsibilities: '', title: 'Field Sales Officer', area: '  Baner ' };
+  const form = { verifiedByHireriv: '1', ...base, skills: 'Packing', responsibilities: '', title: 'Field Sales Officer', area: '  Baner ' };
   delete form.posted; delete form.alertsSentAt;
   const saved = await srv.request('/admin/jobs/hr-705', { method: 'POST', cookie: admin, form });
   assert.ok(saved.status < 400, String(saved.status));

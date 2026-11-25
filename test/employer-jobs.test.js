@@ -3,7 +3,7 @@
 // team reviewing every job before it goes live.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, decodeEmail } = require('./helpers');
+const { startServer, decodeEmail, resumeForm } = require('./helpers');
 const { validGstin, gstinCheckChar, isFreeEmail } = require('../employers');
 
 let srv;
@@ -84,6 +84,9 @@ test('an employer signs up, must confirm the email, then lands in the portal awa
   assert.match(portal, /Our team is checking your company/);
   // The confirmation link works once.
   assert.equal((await post(verify, {})).status, 410);
+  const login = await post('/employer/login', { email: signup.email, password: signup.password });
+  assert.equal(login.status, 302);
+  assert.equal((await srv.request('/employer', { cookie: srv.cookieFrom(login) })).status, 200);
 });
 
 test('signing up again with the same email gives the same reply and a heads-up email', async () => {
@@ -133,6 +136,13 @@ test('jobs from an employer stay hidden until the company and the job are approv
   assert.match(decodeURIComponent(tooSoon.headers.get('location')), /Verify Acme Foods Pvt Ltd under Clients first/);
   assert.equal(job(j.id).status, 'pending');
 
+  const profile = await json('/api/employers/me', 'PATCH', { website: 'https://acmefoods.in' }, meera);
+  assert.equal(profile.status, 200);
+  assert.equal(emp(signup.email).website, 'https://acmefoods.in');
+  const request = await json('/api/companies/' + j.employerId + '/verification', 'POST', {}, meera);
+  assert.equal(request.status, 202);
+  assert.ok(srv.records('employer-verifications').some((check) => check.employerId === j.employerId && check.status === 'pending'));
+
   assert.match(await (await srv.request('/admin?tab=clients', { cookie: admin })).text(), /Awaiting approval/);
   await post(`/admin/clients/${emp(signup.email).id}/approve`, {}, { cookie: admin });
   assert.ok(emp(signup.email).approvedAt);
@@ -145,6 +155,43 @@ test('jobs from an employer stay hidden until the company and the job are approv
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Verified employer/);
   assert.equal((await (await srv.request(`/api/jobs/${j.id}`)).json()).job.verifiedEmployer, true);
+});
+
+test('a candidate registers with a CV, applies, and sees the stage the employer updates', async () => {
+  const j = srv.records('jobs').find((item) => item.title === 'Packing Supervisor');
+  const email = 'packing-candidate@example.in';
+  const registered = await post('/account/register', undefined, {
+    body: resumeForm({ email, name: 'Packing Candidate', phone: '9845018765', location: 'Pune', agree: '1' }),
+  });
+  assert.equal(registered.status, 200);
+  const verify = await linkIn((mail) => mail.includes('To: ' + email) && decodeEmail(mail).includes('/account/verify/'), /\/account\/verify\/[a-f0-9]{64}/);
+  const candidate = srv.cookieFrom(await post(verify, {}));
+  assert.match(await (await srv.request('/account', { cookie: candidate })).text(), /On file since/);
+  const applied = await post('/account/apply/' + j.id, {}, { cookie: candidate });
+  assert.match(decodeURIComponent(applied.headers.get('location')), /Applied for Packing Supervisor/);
+  const application = srv.records('applications').find((a) => a.jobId === j.id && a.email === email);
+  assert.ok(application.resume, 'the application keeps a copy of the CV');
+  await srv.waitForEmail((mail) => mail.includes('To: ' + email) && decodeEmail(mail).includes("We've received your application"));
+
+  const status = await json('/api/employers/applications/' + application.id + '/status', 'PATCH', { status: 'Screening' }, meera);
+  assert.equal(status.status, 200);
+  const account = await (await srv.request('/account', { cookie: candidate })).text();
+  assert.match(account, /Packing Supervisor/);
+  assert.match(account, /Under review/);
+
+  const jobs = await (await srv.request('/admin?tab=jobs', { cookie: admin })).text();
+  const pipeline = '/admin?tab=applications&jobId=' + j.id;
+  assert.ok(jobs.includes('href="' + pipeline + '"'));
+  const listing = await (await srv.request(pipeline + '&status=Screening', { cookie: admin })).text();
+  assert.match(listing, /Applications for <b>Packing Supervisor<\/b>/);
+  assert.match(listing, /Screening <b>1<\/b>/);
+  assert.ok(listing.includes('/admin/applications/' + application.id));
+  assert.doesNotMatch(listing, /General application/);
+  const saved = await post('/admin/applications/' + application.id + '/status', { status: 'Screening', filter: 'Screening', jobFilter: j.id }, { cookie: admin });
+  assert.equal(saved.status, 302);
+  assert.equal(new URL(saved.headers.get('location'), srv.base).searchParams.get('jobId'), j.id);
+  assert.equal((await srv.request(pipeline, { cookie: candidate })).status, 401);
+  assert.equal((await srv.request('/admin?tab=applications&jobId=unknown', { cookie: admin })).status, 404);
 });
 
 test('jobs API for employers: create, edit, publish, with ownership and validation', async () => {

@@ -68,7 +68,7 @@ test('field jobs: name and phone are enough, and the recruiter will call', async
 });
 
 test('the job form can switch quick apply on or off for one job', async () => {
-  const job = {
+  const job = { verifiedByHireriv: '1',
     title: 'Driver (LMV)', company: 'Logistics firm', location: 'Pune', mode: 'Field work', type: 'Full-time', category: 'Delivery & Driving',
     experience: '', salary: '', skills: 'Driving', description: 'Drive a light commercial vehicle.', responsibilities: '', status: 'open', resume: 'required',
   };

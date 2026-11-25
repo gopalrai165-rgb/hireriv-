@@ -1036,14 +1036,15 @@ function register(app, deps) {
     }
     saveApplication(data, file, job, { oneClick: true, ...referralFor(req, data.email, data.phone) }, { announce: true })
       .then(({ updated }) => {
-        if (!updated) track('application-submitted', req.body.from === 'card' ? 'One-tap' : 'One-click', req);
+        if (updated) return toJob("You've already applied for this job.");
+        track('application-submitted', req.body.from === 'card' ? 'One-tap' : 'One-click', req);
         // From a job list, the job page shows what's next (and the hiring contact, where the employer shares it).
         if (req.body.from === 'card') return toJob(`Applied for ${job.title}. A recruiter will be in touch within 2 working days.`);
         back(res, `Applied for ${job.title}. A recruiter will be in touch within 2 working days.`);
       })
       .catch((e) => {
         console.error(e);
-        toJob('Could not send your application. Please try again.');
+        toJob(e.code === 'JOB_UNAVAILABLE' ? e.message : 'Could not send your application. Please try again.');
       });
   });
 

@@ -139,7 +139,7 @@ test('Find Jobs page: state, several categories, experience, pay and sort, and h
 });
 
 test('job details: pay, workplace, facts, benefits and a report option', async () => {
-  const form = {
+  const form = { verifiedByHireriv: '1',
     title: 'Packing Helper', company: 'Acme Foods', location: 'Pune', mode: 'On-site', type: 'Full-time', category: 'Warehouse & Packing',
     experience: 'Freshers welcome', salaryMin: '30000', salaryMax: '20000', salaryPeriod: 'month', payNote: '+ PF', education: '10th pass',
     schedule: 'Day shift, Mon–Sat', skills: 'Packing', description: 'Pack food products.', responsibilities: 'Pack boxes', qualifications: 'Can lift 15 kg',

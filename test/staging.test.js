@@ -4,7 +4,11 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const staging = require('../staging');
 const config = require('../config-check');
-const { startServer } = require('./helpers');
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomBytes } = require('node:crypto');
+const { startServer, resumeForm, decodeEmail, ADMIN_PASS } = require('./helpers');
+const { restoreCheck, NAME_RE } = require('../backups');
 
 test('allow lists match whole addresses, domains and numbers', () => {
   const env = { SITE_ENV: 'staging', STAGING_EMAIL_ALLOW: '@hireriv.test, Tester@Gmail.com', STAGING_SMS_ALLOW: '+91 98220 00001' };
@@ -39,8 +43,10 @@ test('staging settings are checked', () => {
 });
 
 let srv;
+const encryptionKey = randomBytes(32).toString('hex');
+const stagingEnv = { SITE_ENV: 'staging', STAGING_PASSWORD: 'staging-pass-1234', FILE_ENCRYPTION_KEY: encryptionKey };
 before(async () => {
-  srv = await startServer({ SITE_ENV: 'staging', STAGING_PASSWORD: 'staging-pass-1234', STAGING_EMAIL_ALLOW: '@hireriv.test', NOTIFY_EMAIL: 'team@hireriv.test, owner@example.in' });
+  srv = await startServer({ ...stagingEnv, STAGING_EMAIL_ALLOW: '@hireriv.test', NOTIFY_EMAIL: 'team@hireriv.test, owner@example.in' });
 });
 after(() => srv && srv.stop());
 
@@ -71,8 +77,6 @@ test('the staging site asks for its password and stays out of search engines', a
 test('staging emails only the allowed addresses; the rest wait in the outbox', async () => {
   const right = await srv.request('/staging-sign-in', { method: 'POST', form: { password: 'staging-pass-1234', next: '/' } });
   const cookie = srv.cookieFrom(right);
-  const fs = require('node:fs');
-  const path = require('node:path');
   const files = () => (fs.existsSync(srv.paths.outbox) ? fs.readdirSync(srv.paths.outbox) : []);
   // The team inbox lists one address on the allow list and one outside it.
   const res = await srv.request('/api/contact', { method: 'POST', form: { name: 'Asha', email: 'asha@example.in', message: 'Testing staging' }, cookie, headers: { accept: 'application/json' } });
@@ -84,4 +88,47 @@ test('staging emails only the allowed addresses; the rest wait in the outbox', a
   assert.equal(sent.length, 1);
   assert.match(fs.readFileSync(path.join(srv.paths.outbox, held[0]), 'utf8'), /^To: owner@example\.in\s*$/m);
   assert.match(fs.readFileSync(path.join(srv.paths.outbox, sent[0]), 'utf8'), /^To: team@hireriv\.test\s*$/m);
+});
+
+test('a backup boots a separate staging instance and restores an encrypted CV', async (t) => {
+  const gate = async (app) => app.cookieFrom(await app.request('/staging-sign-in', { method: 'POST', form: { password: stagingEnv.STAGING_PASSWORD } }));
+  const cookie = await gate(srv);
+  const email = 'restore-candidate@example.in';
+  const submitted = await srv.request('/api/apply', {
+    method: 'POST', cookie, body: resumeForm({ jobId: 'hr-114', name: 'Restore Candidate', phone: '9845017560', email }),
+    headers: { accept: 'application/json' },
+  });
+  assert.equal(submitted.status, 200);
+  const application = srv.records('applications').find((a) => a.email === email);
+  assert.ok(application.resume);
+  const owner = await srv.request('/admin/login', { method: 'POST', cookie, form: { login: 'admin', password: ADMIN_PASS } });
+  assert.equal(owner.status, 302);
+  const backup = await srv.request('/admin/backups/run', { method: 'POST', cookie: cookie + '; ' + srv.cookieFrom(owner), form: {} });
+  assert.match(decodeURIComponent(backup.headers.get('location')), /Backup saved/);
+  const dir = path.join(srv.paths.dir, 'backups');
+  const latest = path.join(dir, fs.readdirSync(dir).filter((name) => NAME_RE.test(name)).sort().at(-1));
+  const drill = restoreCheck(latest, { requireUploads: true });
+  assert.equal(drill.ok, true, drill.error);
+  assert.equal(drill.uploads.files, 1);
+  assert.equal(drill.uploads.missing, 0);
+
+  const restored = await startServer(stagingEnv, {}, { restoreFrom: latest });
+  t.after(() => restored.stop());
+  assert.equal((await restored.request('/')).status, 401);
+  const stagingCookie = await gate(restored);
+  const saved = restored.records('applications').find((a) => a.email === email);
+  assert.equal(saved.id, application.id);
+  assert.equal(require('../vault').isSealed(fs.readFileSync(path.join(restored.paths.uploads, saved.resume))), true);
+  assert.equal((await restored.request('/uploads/' + saved.resume, { cookie: stagingCookie })).status, 404);
+  await restored.request('/account/login', { method: 'POST', cookie: stagingCookie, form: { email } });
+  const mail = await restored.waitForEmail((value) => value.includes('To: ' + email) && decodeEmail(value).includes('/account/verify/'));
+  const verify = decodeEmail(mail).match(/\/account\/verify\/[a-f0-9]{64}/)[0];
+  const login = await restored.request(verify, { method: 'POST', cookie: stagingCookie, form: {} });
+  const candidateCookie = stagingCookie + '; ' + restored.cookieFrom(login);
+  const account = await (await restored.request('/account', { cookie: candidateCookie })).text();
+  const download = account.match(/href="(\/account\/resume\/[^"]+)"/)[1].replace(/&amp;/g, '&');
+  const cv = await restored.request(download, { cookie: candidateCookie });
+  assert.equal(cv.status, 200);
+  assert.equal(cv.headers.get('cache-control'), 'private, no-store');
+  assert.equal(await cv.text(), '%PDF-1.4 test');
 });

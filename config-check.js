@@ -6,11 +6,16 @@
 // for the settings in .env (or the environment) without starting anything.
 const vault = require('./vault');
 const sms = require('./sms');
+const path = require('node:path');
 
 // The placeholder in .env.example and other values nobody should go live with.
 const WEAK_PASSWORDS = new Set(['change-me-to-a-long-password', 'admin', 'password', 'changeme', 'hireriv']);
 const MIN_ADMIN_PASS = 12;
 const MIN_SECRET = 16;
+const within = (root, target) => {
+  const relative = path.relative(path.resolve(root), path.resolve(target));
+  return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
+};
 
 function check(env = process.env) {
   const errors = [];
@@ -84,10 +89,24 @@ function check(env = process.env) {
   if (env.AI_PROVIDER === 'mock') errors.push('AI_PROVIDER=mock is for tests only');
 
   // Storage and safety nets.
+  const publicDir = path.join(__dirname, 'public');
+  for (const key of ['DB_FILE', 'UPLOADS_DIR', 'BACKUP_DIR', 'OUTBOX_DIR']) {
+    if (set(key) && within(publicDir, env[key])) errors.push(`${key} must be outside the public directory`);
+  }
+  const dbFile = set('DB_FILE') ? env.DB_FILE : path.join(__dirname, 'data', 'hireriv.db');
+  const uploadsDir = set('UPLOADS_DIR') ? env.UPLOADS_DIR : path.join(__dirname, 'uploads');
+  const privateDirs = {
+    BACKUP_DIR: set('BACKUP_DIR') ? env.BACKUP_DIR : path.join(path.dirname(path.resolve(dbFile)), 'backups'),
+    OUTBOX_DIR: set('OUTBOX_DIR') ? env.OUTBOX_DIR : path.join(__dirname, 'data', 'outbox'),
+  };
+  if (within(uploadsDir, dbFile)) errors.push('DB_FILE must be outside UPLOADS_DIR');
+  for (const [key, dir] of Object.entries(privateDirs)) {
+    if (within(uploadsDir, dir) || within(dir, uploadsDir)) errors.push(`UPLOADS_DIR and ${key} must be separate, non-overlapping directories`);
+  }
   if (!set('DB_FILE')) warnings.push('DB_FILE is not set: the database is kept in data/ next to the code, not on a persistent disk');
   if (!set('UPLOADS_DIR')) warnings.push('UPLOADS_DIR is not set: resumes are kept in uploads/ next to the code');
   if (!set('BACKUP_DIR')) warnings.push('BACKUP_DIR is not set: daily backups sit on the same disk as the database');
-  else if (set('DB_FILE') && require('path').resolve(env.BACKUP_DIR).startsWith(require('path').dirname(require('path').resolve(env.DB_FILE)))) warnings.push('BACKUP_DIR is inside the database folder; use a second disk or a synced folder');
+  else if (set('DB_FILE') && within(path.dirname(path.resolve(env.DB_FILE)), env.BACKUP_DIR)) warnings.push('BACKUP_DIR is inside the database folder; use a second disk or a synced folder');
   if (!set('CLAMAV_HOST')) warnings.push('CLAMAV_HOST is not set: uploaded files are type-checked but not virus-scanned');
   if (!set('TRUST_PROXY')) warnings.push('TRUST_PROXY is not set: behind a proxy, rate limits and logs would see the proxy\'s address');
   if (!set('HEARTBEAT_URL')) warnings.push('HEARTBEAT_URL is not set: no outside monitor hears from this server, so a crash or freeze is noticed only by people (docs/LAUNCH.md section 5)');

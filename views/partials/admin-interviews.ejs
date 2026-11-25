@@ -23,7 +23,7 @@
 
 <% if (!ivTodo || (ivTodoKey === 'reschedule' && rows.length)) { %>
 <h2 class="iv-heading">Upcoming <span class="muted">(<%= rows.length %>)</span></h2>
-<% if (companyUpcoming) { %><p class="muted small">Only jobs the team runs are listed. <%= companyUpcoming %> more upcoming interview<%= companyUpcoming === 1 ? ' is' : 's are' %> on jobs companies run themselves; their teams manage <%= companyUpcoming === 1 ? 'it' : 'them' %>, and each shows on the candidate's application page.</p><% } %>
+<% if (companyInterviews.length && !isAdmin) { %><p class="muted small"><%= companyInterviews.length %> upcoming employer-managed interviews. See the candidate's application for details.</p><% } %>
 <% if (!rows.length) { %>
   <div class="empty"><p>No interviews booked. Open an application and choose <b>+ Schedule interview</b>.</p></div>
 <% } else { %>
@@ -55,6 +55,24 @@
   </div>
 <% } %>
 
+<% if (isAdmin && companyInterviews.length) { %>
+  <h2 class="iv-heading">Upcoming employer interviews <span class="muted">(<%= companyInterviews.length %>)</span></h2>
+  <div class="table-wrap">
+    <table class="cards-on-phone">
+      <thead><tr><th>When</th><th>Candidate</th><th>Job</th><th>Candidate response</th></tr></thead>
+      <tbody>
+        <% companyInterviews.forEach(function (iv) { %>
+          <tr>
+            <td><%= formatIst(iv.at) %></td>
+            <td><a href="/admin/applications/<%= iv.app.id %>"><%= iv.app.name %></a></td>
+            <td><%= iv.app.jobTitle %></td>
+            <td><%= iv.confirmation === 'reschedule-requested' ? 'Asked for another time' : iv.confirmation === 'awaiting' ? 'Not answered yet' : 'Confirmed' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
 <% if (past.length) { %>
   <h2 class="iv-heading">Past &amp; cancelled</h2>
   <div class="table-wrap">
@@ -67,7 +85,7 @@
             <td><%= iv.app.name %></td>
             <td><%= iv.app.jobTitle %></td>
             <td><%= iv.mode %></td>
-            <td><span class="pill st-<%= iv.status === 'cancelled' ? 'rejected' : 'hired' %>"><%= iv.status === 'cancelled' ? 'Cancelled' : 'Done' %></span></td>
+            <td><span class="pill st-<%= iv.status === 'cancelled' ? 'rejected' : 'screening' %>"><%= iv.status === 'cancelled' ? 'Cancelled' : 'Past' %></span></td>
             <td>
               <% const fs = feedbackSummary(iv); %>
               <% if (fs) { %><a class="pill <%= /no hire/i.test(fs.recommendation) ? 'st-rejected' : 'st-hired' %>" href="/admin/interviews/<%= iv.app.id %>/<%= iv.id %>/feedback"><%= fs.recommendation %> · <%= fs.avg %>/5<%= fs.count > 1 ? ' (' + fs.count + ')' : '' %></a>

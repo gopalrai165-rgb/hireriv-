@@ -36,7 +36,10 @@ const count = (event, label) => counts().filter((r) => r.event === event && (lab
 
 before(async () => {
   srv = await startServer({ TRUST_PROXY: '1', ANALYTICS_FLUSH_MS: '150' }, {
-    employers: [{ id: 'emp-v', company: 'Verified Foods Pvt Ltd', name: 'Vina', email: 'vina@verifiedfoods.in', active: true, createdAt: iso(100 * DAY) }],
+    employers: [
+      { id: 'emp-v', company: 'Verified Foods Pvt Ltd', name: 'Vina', email: 'vina@verifiedfoods.in', active: true, createdAt: iso(100 * DAY) },
+      { id: 'emp-u', company: 'Unverified Foods', active: true, selfSignup: true },
+    ],
     jobs: [
       job('acc1'),
       job('dev1', { title: 'React Developer', category: 'Technology', skills: ['React'], salary: '₹12 – 18 LPA', pay: { min: 1200000, max: 1800000, period: 'year' } }),
@@ -45,10 +48,42 @@ before(async () => {
       job('own1', { title: 'Packing Supervisor', company: 'Verified Foods Pvt Ltd', employerId: 'emp-v', category: 'Factory & Production' }),
       job('old1', { title: 'Store Cashier', category: 'Store & Counter Staff', status: 'closed', closedAt: iso(DAY), closesOn: ymd(2 * DAY) }),
       job('smp1', { title: 'Sample Driver', category: 'Delivery & Driving', sample: true }),
+      job('unverified1', { title: 'Unverified Picker', employerId: 'emp-u' }),
+      job('unlinked1', { title: 'Unlinked Picker', verifiedByHireriv: false }),
+      job('expired1', { title: 'Expired Picker', closesOn: ymd(DAY) }),
     ],
   });
 }, { timeout: 30000 });
 after(() => srv && srv.stop());
+
+test('search, details and applications agree on which vacancies are available', async () => {
+  const query = '?q=picker&location=Chakan&mode=On-site';
+  const results = await call('/api/jobs' + query, 'GET');
+  assert.deepEqual(results.jobs.map((j) => j.id), ['pick1']);
+  assert.match(await html('/jobs' + query), /Warehouse Picker/);
+  const available = await call('/api/public/jobs?limit=20', 'GET');
+  assert.deepEqual(new Set(available.jobs.map((j) => j.id)), new Set(['acc1', 'dev1', 'pick1', 'weld1', 'own1']));
+  assert.equal(available.total, 5);
+  const detail = await html('/jobs/pick1');
+  assert.match(detail, /Warehouse Picker/);
+  assert.match(detail, /action="\/api\/apply"/);
+  const submit = async (jobId, email) => {
+    const body = new FormData();
+    for (const [key, value] of Object.entries({ jobId, email, name: 'Job Flow Candidate', phone: '+91 98766 12340' })) body.set(key, value);
+    return srv.request('/api/apply', { method: 'POST', body, headers: headers({ accept: 'application/json' }) });
+  };
+  for (const [id, status] of [['old1', 410], ['expired1', 410], ['unverified1', 404], ['unlinked1', 404], ['smp1', 404], ['missing1', 404]]) {
+    const response = await get('/jobs/' + id);
+    assert.equal(response.status, status, id);
+    assert.doesNotMatch(await response.text(), /action="\/api\/apply"/, id);
+    assert.equal((await submit(id, 'job-flow@example.in')).status, 400, id);
+  }
+  assert.equal((await submit('pick1', 'job-flow@example.in')).status, 200);
+  const duplicate = await submit('pick1', 'different@example.in');
+  assert.match((await duplicate.json()).message, /already applied/);
+  assert.deepEqual(srv.records('applications').filter((a) => a.jobId === 'pick1').map((a) => a.email), ['job-flow@example.in']);
+  await srv.waitForEmail((email) => email.includes('To: job-flow@example.in') && email.includes('Warehouse Picker'));
+});
 
 test('every page in the sitemap works and has its own title, description and canonical address', async () => {
   const xml = await html('/sitemap.xml');

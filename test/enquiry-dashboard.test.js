@@ -68,6 +68,22 @@ test('the first move out of New records the first contact; "No owner yet" and "M
   assert.match(await page('&owner=me'), /No enquiries match these filters/);
 });
 
+test('next follow-up dates are validated, filterable and cleared on closure', async () => {
+  const update = (id, form) => srv.request('/admin/hire-requests/' + id + '/follow-up', { method: 'POST', cookie: admin, form });
+  const invalid = await update('e2', { followUp: 'Closed', nextFollowUpOn: '2026-02-30' });
+  assert.match(decodeURIComponent(invalid.headers.get('location')), /valid next follow-up date/);
+  assert.equal(srv.records('hire-requests').find((h) => h.id === 'e2').followUp, 'Contacted');
+  const day = require('../ics').istDay(now - 86400000);
+  await update('e2', { followUp: 'Contacted', nextFollowUpOn: day });
+  const due = await page('&due=1');
+  assert.match(due, /Beta Logistics/);
+  assert.match(due, /Overdue/);
+  assert.doesNotMatch(due, /Alpha Foods/);
+  await update('e2', { followUp: 'Closed' });
+  assert.equal(srv.records('hire-requests').find((h) => h.id === 'e2').nextFollowUpOn, null);
+  assert.doesNotMatch(await page('&due=1'), /Beta Logistics/);
+});
+
 test('"Email me this week\'s summary" sends the summary to the signed-in member', async () => {
   assert.match(await page(), /action="\/admin\/hire-requests\/summary"/);
   await srv.request('/admin/team', { method: 'POST', cookie: admin, form: { name: 'Rahul Das', email: 'rahul@hireriv.test', role: 'Recruiter' } });
@@ -88,5 +104,5 @@ test('the numbers module: periods, tallies, hours and filters', () => {
   assert.equal(stats.formatHours(0.2), '12 min');
   assert.equal(stats.formatHours(1), '1 hour');
   assert.equal(stats.formatHours(72), '3 days');
-  assert.deepEqual(stats.parseFilters({ owner: 'x', period: '30', waiting: '1' }, ['y']), { q: '', status: '', owner: '', period: '30', waiting: true });
+  assert.deepEqual(stats.parseFilters({ owner: 'x', period: '30', waiting: '1' }, ['y']), { q: '', status: '', owner: '', period: '30', waiting: true, due: false });
 });

@@ -131,7 +131,7 @@ function create({ db, env = process.env, siteUrl = '', now = () => Date.now(), l
   db.uniqueKey(COLLECTION, (s) => s.endpointHash || null);
   let vapid = null;
   const keys = () => vapid || (vapid = vapidKeys(db, env));
-  const subject = env.VAPID_SUBJECT || (/^https:/.test(siteUrl) ? siteUrl : 'mailto:support@hireriv.com');
+  const subject = env.VAPID_SUBJECT || (/^https:/.test(siteUrl) ? siteUrl : 'https://hireriv.in');
 
   // The session this request is signed in with, for the account it acts as.
   function sessionOf(req, as) {

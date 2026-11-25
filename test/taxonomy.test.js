@@ -60,7 +60,7 @@ test('homepage links to each job category group with its count', async () => {
 });
 
 test('posting a daily-wage job with its kind of work set by hand', async () => {
-  const form = {
+  const form = { verifiedByHireriv: '1',
     title: 'Site Helper', company: 'Builder', location: 'Pune', mode: 'On-site', type: 'Daily wage / Gig',
     category: 'Construction & Real Estate', work: 'field', experience: '', salary: '₹700 per day', skills: 'Shuttering',
     description: 'Help on a residential construction site.', responsibilities: '', status: 'open',

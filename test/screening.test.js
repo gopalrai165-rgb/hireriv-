@@ -97,7 +97,7 @@ test('the job form saves questions and shows them again; a bad one comes back wi
   assert.match(html, /value="Are you married\?"/);
 
   // The team's form too, and it can clear them.
-  const teamForm = { ...JOB_FORM, company: 'Team Client', title: 'Team job', status: 'open', qText0: 'Can you start on Monday?', qType0: 'yesno', qMustBe0: '' };
+  const teamForm = { verifiedByHireriv: '1', ...JOB_FORM, company: 'Team Client', title: 'Team job', status: 'open', qText0: 'Can you start on Monday?', qType0: 'yesno', qMustBe0: '' };
   assert.equal((await post('/admin/jobs', teamForm, team)).status, 302);
   const tj = srv.records('jobs').find((j) => j.title === 'Team job');
   assert.equal(tj.screeningQuestions.length, 1);

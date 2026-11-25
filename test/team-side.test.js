@@ -41,6 +41,35 @@ test('/admin keeps its counts and its open section', async () => {
   assert.match(side, /<a class="tab active" href="\/admin\?tab=jobs" aria-current="page">.*<span class="tab-name">Jobs<\/span> <span class="count">\d+<\/span><\/a>/);
 });
 
+test('admins can reach the verification, moderation, billing and support queues', async () => {
+  for (const [tab, links] of [
+    ['clients', ['/admin/verifications']],
+    ['jobs', ['/admin/job-moderation']],
+    ['placements', ['/admin/billing?view=payments', '/admin/billing?view=invoices']],
+    ['contacts', ['/admin/reports']],
+  ]) {
+    const html = await page('/admin?tab=' + tab, p.admin);
+    for (const link of links) assert.ok(html.includes('href="' + link + '"'), link);
+  }
+  const finance = await page('/admin?tab=placements', p.rec);
+  assert.doesNotMatch(finance, /view=payments|view=invoices/);
+});
+
+test('a contact enquiry can be resolved in the support inbox', async () => {
+  const message = 'Please help with my application';
+  assert.equal((await srv.request('/api/contact', { method: 'POST', form: { name: 'Asha', email: 'support-test@example.in', message } })).status, 200);
+  const request = srv.records('contacts').find((r) => r.message === message);
+  const route = '/admin/contacts/' + request.id + '/status';
+  assert.match(await page('/admin?tab=contacts&status=Open', p.admin), /Please help with my application/);
+  assert.equal((await srv.request(route, { method: 'POST', form: { status: 'Resolved' } })).status, 401);
+  assert.equal((await srv.request(route, { method: 'POST', cookie: p.admin, form: { status: 'Bogus' } })).status, 400);
+  const update = await srv.request(route, { method: 'POST', cookie: p.admin, form: { status: 'Resolved' } });
+  assert.equal(update.status, 302);
+  assert.doesNotMatch(await page('/admin?tab=contacts&status=Open', p.admin), /Please help with my application/);
+  assert.match(await page('/admin?tab=contacts&status=Resolved', p.admin), /Please help with my application/);
+  assert.equal(srv.records('contacts').find((r) => r.id === request.id).supportStatus, 'Resolved');
+});
+
 test('a recruiter sees only their sections and tools', async () => {
   const side = sideOf(await page('/admin/analytics', p.rec));
   assert.ok(side);

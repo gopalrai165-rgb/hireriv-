@@ -45,6 +45,13 @@ test('each unsafe setting is a blocking error', () => {
     [{ HEARTBEAT_URL: 'http://hc-ping.com/abc' }, /HEARTBEAT_URL must start/],
     [{ HEARTBEAT_MINUTES: '0.5' }, /HEARTBEAT_MINUTES/],
     [{ LOG_FORMAT: 'xml' }, /LOG_FORMAT/],
+    [{ DB_FILE: 'public/hireriv.db' }, /DB_FILE must be outside/],
+    [{ UPLOADS_DIR: 'public/cvs' }, /UPLOADS_DIR must be outside/],
+    [{ BACKUP_DIR: 'public/backups' }, /BACKUP_DIR must be outside/],
+    [{ OUTBOX_DIR: 'public/mail' }, /OUTBOX_DIR must be outside/],
+    [{ BACKUP_DIR: '/var/lib/hireriv/uploads/backups' }, /non-overlapping/],
+    [{ DB_FILE: '/var/lib/hireriv/uploads/hireriv.db' }, /DB_FILE must be outside UPLOADS_DIR/],
+    [{ OUTBOX_DIR: '/var/lib/hireriv/uploads/outbox' }, /UPLOADS_DIR and OUTBOX_DIR/],
   ];
   for (const [change, re] of cases) {
     const r = config.check({ ...good, ...change });

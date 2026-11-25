@@ -79,6 +79,7 @@
             <% clientOptions.forEach(function (c) { %><option value="<%= c.id %>"<%= c.id === job.employerId ? ' selected' : '' %>><%= c.company %> · <%= c.name %></option><% }) %>
           </select>
         </label>
+        <label class="check span-2"><input type="checkbox" name="verifiedByHireriv" value="1"<%= job.verifiedByHireriv ? ' checked' : '' %>> For jobs without a linked employer, I confirm Hireriv verified the employer and vacancy</label>
         <label>Recruiter <span class="muted small">(owns this job and its applicants)</span>
           <select name="ownerId">
             <option value="">Unassigned</option>

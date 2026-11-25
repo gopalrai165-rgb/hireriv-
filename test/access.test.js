@@ -50,6 +50,8 @@ test('Recruiters get 403 on every Admin-only and billing route', async () => {
 });
 
 test('Recruiters: no Settings, Team or Activity tabs, no billing or activity exports', async () => {
+  assert.equal((await srv.request('/admin/login')).headers.get('cache-control'), 'no-store');
+  assert.equal((await srv.request('/admin?tab=applications', { cookie: admin })).headers.get('cache-control'), 'no-store');
   for (const tab of ['settings', 'team', 'activity']) {
     const html = await (await srv.request(`/admin?tab=${tab}`, { cookie: recruiter })).text();
     assert.doesNotMatch(html, new RegExp(`href="/admin\\?tab=${tab}"`), tab);

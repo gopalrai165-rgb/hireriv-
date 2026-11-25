@@ -37,7 +37,7 @@ const real = Date.now();
 const seenApp = (i, jobId) => ({ id: `s${i}`, jobId, name: `P${i}`, email: `p${i}@example.com`, phone: '9876543210', status: 'New', createdAt: new Date(real - 10 * 86400000).toISOString(), viewedAt: new Date(real - 10 * 86400000 + 3 * 3600000).toISOString() });
 let srv;
 before(async () => {
-  srv = await startServer({}, { jobs: [{ ...base, id: 'hr-971', title: 'Packer' }, { ...base, id: 'hr-972', title: 'Helper', employerId: 'emp-x' }], applications: [1, 2, 3, 4, 5].map((i) => seenApp(i, 'hr-971')) });
+  srv = await startServer({}, { employers: [{ id: 'emp-x', active: true }], jobs: [{ ...base, id: 'hr-971', title: 'Packer' }, { ...base, id: 'hr-972', title: 'Helper', employerId: 'emp-x' }], applications: [1, 2, 3, 4, 5].map((i) => seenApp(i, 'hr-971')) });
 });
 after(() => srv && srv.stop());
 

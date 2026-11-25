@@ -29,6 +29,12 @@ test('ids sort the way the site sorts them', () => {
   assert.equal(pgm.idSort('HR-7'), 'hr-000000000007');
 });
 
+test('Postgres excludes hidden job IDs before counting and paginating', () => {
+  const query = pgm.searchSql({ q: '' }, { page: 2, size: 10, words: search.words, hiddenIds: ['unverified', 'removed'] });
+  assert.match(query.text, /WHERE .*j\.id <> ALL\(\$1::text\[\]\).* LIMIT \$2 OFFSET \$3/);
+  assert.deepEqual(query.params, [['unverified', 'removed'], 10, 10]);
+});
+
 test('pay that breaks the rules is left out', () => {
   assert.deepEqual(pgm.payColumns({ min: 30000, max: 20000, period: 'month' }), { min: null, max: null, period: null });
   assert.deepEqual(pgm.payColumns({ min: 800, max: null, period: 'day' }), { min: 800, max: null, period: 'day' });

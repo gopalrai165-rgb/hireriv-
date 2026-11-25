@@ -394,7 +394,7 @@ test('alerts go out as chosen: instantly, or in a daily email; weekly waits; uns
   // Dev wants instant alerts for delivery work.
   await json('/api/candidate/saved-searches', 'POST', { filters: { categories: ['Delivery & Driving'] }, frequency: 'instant' }, people.dev);
   const before = srv.emails().length;
-  const form = { title: 'Bike Courier', company: 'Acme', location: 'Pune', mode: 'On-site', type: 'Daily wage / Gig', category: 'Delivery & Driving', experience: '', salary: '', description: 'Deliveries around Pune.', skills: 'Two-Wheeler Driving' };
+  const form = { verifiedByHireriv: '1', title: 'Bike Courier', company: 'Acme', location: 'Pune', mode: 'On-site', type: 'Daily wage / Gig', category: 'Delivery & Driving', experience: '', salary: '', description: 'Deliveries around Pune.', skills: 'Two-Wheeler Driving' };
   assert.equal((await srv.request('/admin/jobs', { method: 'POST', form, cookie: people.admin, headers: headers() })).status, 302);
   const courier = srv.records('jobs').find((j) => j.title === 'Bike Courier');
   await srv.waitForEmail((m) => m.includes('To: dev@example.in') && m.includes('New job: Bike Courier'));

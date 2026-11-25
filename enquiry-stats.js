@@ -1,12 +1,19 @@
 // Employer enquiries (hire requests) in numbers, and the filters on the admin
 // Hire requests screen. The same figures feed the weekly summary email.
 const { sourceName } = require('./reports');
+const { istDay } = require('./ics');
 
 const STATUSES = ['New', 'Contacted', 'Requirement received', 'Candidates shared', 'Closed'];
 const PERIODS = { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days', all: 'All time' };
 const DAY = 86400000;
 
 const statusOf = (h) => h.followUp || 'New';
+const dueForFollowUp = (h, day) => statusOf(h) !== 'Closed' && Boolean(h.nextFollowUpOn && h.nextFollowUpOn <= day);
+function validFollowUpDay(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 const median = (xs) => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b);
@@ -28,7 +35,7 @@ function parseFilters(query, ownerIds = []) {
   // 'open': mine and those nobody owns yet, what the dashboard's "What needs you" counts.
   const owner = ['me', 'none', 'open'].includes(query.owner) || ownerIds.includes(query.owner) ? query.owner : '';
   const period = Object.keys(PERIODS).includes(String(query.period)) ? String(query.period) : 'all';
-  return { q, status, owner, period, waiting: query.waiting === '1' };
+  return { q, status, owner, period, waiting: query.waiting === '1', due: query.due === '1' };
 }
 
 function inPeriod(h, period, now) {
@@ -39,7 +46,8 @@ function inPeriod(h, period, now) {
 function filter(list, f, { isOverdue, me, now = Date.now() }) {
   const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
   const digits = f.q.replace(/\D/g, '');
-  return list.filter((h) => {
+  const day = f.due ? istDay(now) : '';
+  const rows = list.filter((h) => {
     if (!inPeriod(h, f.period, now)) return false;
     if (f.status && statusOf(h) !== f.status) return false;
     if (f.owner === 'me' && h.ownerId !== me) return false;
@@ -47,10 +55,12 @@ function filter(list, f, { isOverdue, me, now = Date.now() }) {
     if (f.owner === 'open' && h.ownerId && h.ownerId !== me) return false;
     if (f.owner && !['me', 'none', 'open'].includes(f.owner) && h.ownerId !== f.owner) return false;
     if (f.waiting && !isOverdue(h)) return false;
+    if (f.due && !dueForFollowUp(h, day)) return false;
     if (!words.length) return true;
     const text = [h.company, h.name, h.email, h.roles, h.location, h.industry].join(' ').toLowerCase();
     return words.every((w) => text.includes(w)) || (digits.length >= 4 && String(h.phone || '').replace(/\D/g, '').includes(digits));
   });
+  return f.due ? rows.sort((a, b) => a.nextFollowUpOn.localeCompare(b.nextFollowUpOn)) : rows;
 }
 
 // The numbers for a period: new, open, waiting, by status, sources, pages and
@@ -85,4 +95,4 @@ function formatHours(h) {
   return `${Math.round((h / 24) * 10) / 10} days`;
 }
 
-module.exports = { STATUSES, PERIODS, parseFilters, filter, summarise, formatHours, sourceLabel, pageLabel, hoursToContact };
+module.exports = { STATUSES, PERIODS, parseFilters, filter, summarise, formatHours, sourceLabel, pageLabel, hoursToContact, dueForFollowUp, validFollowUpDay };

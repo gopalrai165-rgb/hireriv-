@@ -37,11 +37,12 @@ before(async () => {
 }, { timeout: 60000 });
 after(() => srv && srv.stop());
 
-test('the Interviews tab lists only jobs the team runs and counts the rest', async () => {
+test('the Interviews tab shows employer bookings to admins without management actions', async () => {
   const page = await text('/admin?tab=interviews');
   assert.match(page, /Person t1/);
-  assert.doesNotMatch(page, /Zara Company|Owen Vale|\/admin\/interviews\/c1\//);
-  assert.match(page, /Only jobs the team runs are listed\. 1 more upcoming interview is on jobs companies run themselves/);
+  assert.match(page, /Upcoming employer interviews <span class="muted">\(1\)/);
+  assert.match(page, /<a href="\/admin\/applications\/c1">Zara Company<\/a>/);
+  assert.doesNotMatch(page, /Owen Vale|\/admin\/interviews\/c1\//);
   assert.match(page, /Upcoming <span class="muted">\(1\)/);
 });
 

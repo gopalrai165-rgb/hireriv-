@@ -23,8 +23,9 @@
     <div class="footer-brand">
       <a href="/" class="logo footer-logo" aria-label="<%= t('nav.homeLink', { site: site.name }) %>"><img src="/img/hireriv-logo-full.png" alt="" width="240" height="61" loading="lazy" decoding="async"></a>
       <p><%= site.tagline %>.</p>
-      <p class="small footer-operator"><%= brandLine(site) %><%= companyOf(site).cin ? ' CIN ' + companyOf(site).cin + '.' : '' %></p>
-      <% if (/raigozen/i.test(companyOf(site).operator || '')) { %>
+      <% const company = companyOf(site); %>
+      <p class="small footer-operator"><% if (company.operator === 'Raigozen Private Limited') { %>Hireriv &mdash; A Brand of Raigozen Private Limited<% } else { %><%= brandLine(site) %><% } %><%= company.cin ? ' · CIN ' + company.cin : '' %></p>
+      <% if (/raigozen/i.test(company.operator || '')) { %>
       <p class="footer-parent"><span class="small"><%= t('footer.parentCompany') %></span><img src="/img/raigozen-logo.png" alt="Raigozen" width="180" height="42" loading="lazy" decoding="async"></p>
       <% } %>
       <% const socials = [['linkedin', 'LinkedIn'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['x', 'X']].filter(function (s) { return /^https?:\/\//.test(site.social[s[0]] || ''); }); %>

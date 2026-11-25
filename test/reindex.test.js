@@ -22,7 +22,7 @@ after(() => srv && srv.stop());
 test('an application that arrives during a resume reindex is kept', async () => {
   const reindex = srv.request('/admin/resumes/reindex', { method: 'POST', cookie: admin, form: {} });
   await new Promise((r) => setTimeout(r, 30));
-  const apply = await srv.request('/api/apply', { method: 'POST', body: resumeForm({ jobId: 'hr-101', name: 'New Person', email: 'new@x.in', phone: '9876543210' }), headers: { accept: 'application/json' } });
+  const apply = await srv.request('/api/apply', { method: 'POST', body: resumeForm({ jobId: 'hr-101', name: 'New Person', email: 'new@x.in', phone: '9876543211' }), headers: { accept: 'application/json' } });
   assert.equal(apply.status, 200);
   assert.equal((await reindex).status, 302);
 

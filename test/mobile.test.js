@@ -59,9 +59,9 @@ after(async () => {
   if (pushServer) await new Promise((r) => pushServer.close(r));
 });
 
-async function register(name, email) {
+async function register(name, email, phone = '9845012345') {
   const fd = new FormData();
-  for (const [k, v] of Object.entries({ name, email, phone: '9845012345', location: 'Bengaluru', agree: '1' })) fd.append(k, v);
+  for (const [k, v] of Object.entries({ name, email, phone, location: 'Bengaluru', agree: '1' })) fd.append(k, v);
   await srv.request('/account/register', { method: 'POST', body: fd, headers: headers() });
   const mail = await srv.waitForEmail((m) => m.includes(`To: ${email}`) && decodeEmail(m).includes('/account/verify/'));
   const link = decodeEmail(mail).match(/\/account\/verify\/[a-f0-9]{64}/)[0];
@@ -116,7 +116,7 @@ test('the manifest, icons and page tags make the site installable', async () => 
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-type'), /application\/manifest\+json/);
   const m = await r.json();
-  assert.equal(m.name, 'Hireriv by Raigozen');
+  assert.equal(m.name, 'Hireriv');
   assert.equal(m.short_name, 'Hireriv');
   assert.equal(m.start_url, '/?source=pwa');
   assert.equal(m.scope, '/');
@@ -408,7 +408,7 @@ test('notification preferences: email and phone per area, marketing only when as
 });
 
 test('applying on a phone: one application per job, status visible in the account', async () => {
-  const cookie = await register('Sunil Pal', 'sunil@example.in');
+  const cookie = await register('Sunil Pal', 'sunil@example.in', '9845012346');
   const first = await post('/account/apply/hr-114', {}, cookie);
   assert.match(decodeURIComponent(first.headers.get('location')), /Applied for Delivery Executive/);
   const again = await post('/account/apply/hr-114', {}, cookie);

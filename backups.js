@@ -93,8 +93,8 @@ function snapshotUploads(uploadsDir, store, prev) {
     const hash = sha256(buf);
     const blob = blobPath(store, hash);
     if (!fs.existsSync(blob)) {
-      fs.mkdirSync(path.dirname(blob), { recursive: true });
-      fs.writeFileSync(`${blob}.tmp`, buf);
+      fs.mkdirSync(path.dirname(blob), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(`${blob}.tmp`, buf, { mode: 0o600 });
       fs.renameSync(`${blob}.tmp`, blob);
       added++;
       addedBytes += buf.length;
@@ -122,8 +122,8 @@ function restoreUploads(list, store, target, { overwrite = true } = {}) {
       throw new Error(`the stored copy of ${f.name} is missing`);
     }
     if (buf.length !== f.size || sha256(buf) !== f.sha256) throw new Error(`the stored copy of ${f.name} is damaged`);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, buf);
+    fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(dest, buf, { mode: 0o600 });
     written++;
   }
   return { written, skipped };
@@ -134,7 +134,7 @@ const readList = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 // Restores one backup file into a scratch folder and checks it, with its
 // uploaded files when the backup has a list of them. Returns what was found
 // and how long it took; never touches the live database or uploads.
-function restoreCheck(file) {
+function restoreCheck(file, { requireUploads = false } = {}) {
   const t0 = Date.now();
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'hireriv-restore-'));
   const target = path.join(scratch, 'hireriv.db');
@@ -170,6 +170,8 @@ function restoreCheck(file) {
       const missing = [...named].filter((n) => !held.has(n));
       out.uploads = { files: list.files.length, bytes: list.files.reduce((a, f) => a + f.size, 0), ms: Date.now() - t1, missing: missing.length, missingExamples: missing.slice(0, 5) };
       out.ms = Date.now() - t0;
+    } else if (requireUploads) {
+      throw new Error('the backup has no uploads manifest');
     }
     return out;
   } catch (err) {
@@ -219,8 +221,9 @@ function create({ db, dir, log, keep = KEEP, uploadsDir }) {
     const file = path.join(dir, name);
     let result;
     try {
-      fs.mkdirSync(dir, { recursive: true });
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
       db.backupTo(file);
+      if (process.platform !== 'win32') fs.chmodSync(file, 0o600);
       if (!check(file)) throw new Error('integrity check failed');
       result = { ok: true, at: now.toISOString(), name, size: fs.statSync(file).size };
       if (uploadsDir) {
@@ -254,7 +257,7 @@ function create({ db, dir, log, keep = KEEP, uploadsDir }) {
     const prev = prevName ? readList(path.join(dir, prevName)) : null;
     const snap = snapshotUploads(uploadsDir, store, prev);
     const target = path.join(dir, listName(name));
-    fs.writeFileSync(`${target}.tmp`, JSON.stringify({ at: new Date().toISOString(), files: snap.files }));
+    fs.writeFileSync(`${target}.tmp`, JSON.stringify({ at: new Date().toISOString(), files: snap.files }), { mode: 0o600 });
     fs.renameSync(`${target}.tmp`, target);
     return { files: snap.files.length, bytes: snap.bytes, added: snap.added, addedBytes: snap.addedBytes };
   }
@@ -293,7 +296,7 @@ function create({ db, dir, log, keep = KEEP, uploadsDir }) {
     else {
       const m = /^hireriv-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})\.db$/.exec(pick.name);
       const takenAt = new Date(`${m[1]}T${m[2]}:${m[3]}:00Z`);
-      result = { at: now.toISOString(), name: pick.name, ageHours: Math.max(0, Math.round((now - takenAt) / 3600000)), ...restoreCheck(path.join(dir, pick.name)) };
+      result = { at: now.toISOString(), name: pick.name, ageHours: Math.max(0, Math.round((now - takenAt) / 3600000)), ...restoreCheck(path.join(dir, pick.name), { requireUploads: Boolean(uploadsDir) }) };
     }
     if (!result.ok) {
       console.error(`[backup] Restore test failed: ${result.error}`);
@@ -328,6 +331,7 @@ function create({ db, dir, log, keep = KEEP, uploadsDir }) {
     if (s.uploadsError) return `The last backup did not copy the uploaded files: ${s.uploadsError}`;
     const d = drillStatus();
     if (d && !d.ok) return `The last backup restore test failed: ${d.error}`;
+    if (d?.uploads?.missing) return `The last backup restore test identified ${d.uploads.missing} referenced upload(s) missing from the backup`;
     if (d && now - new Date(d.at) > DRILL_STALE_MS) return 'Backup restore tests have stopped (none in the last 8 days)';
     return null;
   }
@@ -369,7 +373,7 @@ if (require.main === module) {
     }
   } else {
     const file = process.argv[2] ? path.resolve(process.argv[2]) : newest && path.join(folder, newest);
-    result = file ? { file, ...restoreCheck(file) } : { ok: false, error: `no backups in ${folder}` };
+    result = file ? { file, ...restoreCheck(file, { requireUploads: Boolean(process.env.UPLOADS_DIR) }) } : { ok: false, error: `no backups in ${folder}` };
   }
   console.log(JSON.stringify(result, null, 2));
   process.exitCode = result.ok ? 0 : 1;

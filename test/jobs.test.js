@@ -21,6 +21,14 @@ after(() => app && app.stop());
 
 const job = (id) => app.records('jobs').find((j) => j.id === id);
 
+test('the admin cannot publish a vacancy without verifying the employer', async () => {
+  const form = { ...base, title: 'Unverified Role', skills: 'Go', responsibilities: '', status: 'open' };
+  const res = await app.request('/admin/jobs', { method: 'POST', cookie: admin, form });
+  assert.equal(res.status, 400);
+  assert.match(await res.text(), /Select a verified employer/);
+  assert.ok(!app.records('jobs').some((j) => j.title === form.title));
+});
+
 test('a job past its closing date closes itself and stops taking applications', async () => {
   assert.equal(job('hr-201').status, 'closed');
   assert.equal(job('hr-201').closedReason, 'Closing date passed');
@@ -46,13 +54,13 @@ test('admin flags jobs open 60+ days with no closing date', async () => {
 });
 
 test('a closing date in the past is refused for an open job', async () => {
-  const res = await app.request('/admin/jobs/hr-203', { method: 'POST', cookie: admin, form: { ...base, title: 'Stale Role', skills: 'Go', responsibilities: '', status: 'open', closesOn: day(-3) } });
+  const res = await app.request('/admin/jobs/hr-203', { method: 'POST', cookie: admin, form: { verifiedByHireriv: '1', ...base, title: 'Stale Role', skills: 'Go', responsibilities: '', status: 'open', closesOn: day(-3) } });
   assert.equal(res.status, 400);
   assert.match(await res.text(), /closing date is in the past/);
 });
 
 test('setting a closing date clears the stale flag', async () => {
-  const res = await app.request('/admin/jobs/hr-203', { method: 'POST', cookie: admin, form: { ...base, title: 'Stale Role', skills: 'Go', responsibilities: '', status: 'open', closesOn: day(14) } });
+  const res = await app.request('/admin/jobs/hr-203', { method: 'POST', cookie: admin, form: { verifiedByHireriv: '1', ...base, title: 'Stale Role', skills: 'Go', responsibilities: '', status: 'open', closesOn: day(14) } });
   assert.equal(res.status, 302);
   assert.equal(job('hr-203').closesOn, day(14));
   assert.doesNotMatch(await (await app.request('/admin?tab=jobs', { cookie: admin })).text(), /Open 75 days/);

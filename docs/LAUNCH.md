@@ -71,7 +71,7 @@ There is deliberately no switch to skip the checks. Fix the setting instead.
 
 ## 4. Before the first real restore (one-time)
 
-- Put `BACKUP_DIR` on a second disk or a folder synced off the server, and confirm a copy exists outside the host.
+- Put `BACKUP_DIR` on a second disk or a folder synced off the server, and confirm a copy exists outside the host. With Docker Compose, mount any backup path outside `/var/lib/hireriv` explicitly. Without `BACKUP_DIR`, the backup defaults to the same persistent volume as the database and uploads.
 - Optional: daily snapshots of the volume holding `UPLOADS_DIR` as a second copy of the uploads.
 - Keep `FILE_ENCRYPTION_KEY` in a password manager or secret store, **not** with the backups.
 - Rehearse section 3 end to end and record RTO and RPO as measured.
@@ -111,7 +111,7 @@ Rollback is redeploying the previous image; if data has to go back too, follow s
 
 Nothing here has been changed. **No DNS record will be changed without the owner's confirmation.** Still to decide and confirm:
 
-- The live domain (`.env.example` assumes `hireriv.com`) and who holds the registrar account.
+- Registrar access for `hireriv.in`, the canonical production domain. A legacy `.com` redirect requires control of that domain, DNS pointing to the proxy, and a TLS certificate for the legacy hostnames.
 - The host and its region. For the CERT-In log rule (180 days within India) and DPDP storage questions, an Indian region is the safe choice; confirm with counsel.
 - Records that will be needed: `A`/`AAAA` or `CNAME` for the site; `MX`, SPF, DKIM and DMARC for the sending domain; any verification records for Razorpay, the email provider or search consoles. CAA if certificates are restricted.
 - Lower the TTL a day before the switch, and keep the old records written down for a rollback.

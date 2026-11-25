@@ -186,7 +186,13 @@ function register(app, deps) {
   function setJobState(req, job, action) {
     const from = job.status;
     if (action === 'pause') { if (from !== 'open') return { errors: ['only live jobs can be paused'] }; job.status = 'paused'; job.pausedAt = now(); }
-    else if (action === 'resume') { if (from !== 'paused') return { errors: ['only paused jobs can be resumed'] }; job.status = 'open'; delete job.pausedAt; if (job.closesOn && job.closesOn < todayIst()) job.closesOn = null; }
+    else if (action === 'resume') {
+      if (from !== 'paused') return { errors: ['only paused jobs can be resumed'] };
+      if (!clients.isApproved(req.employer)) return { errors: ['verify the employer before resuming the vacancy'] };
+      job.status = 'open';
+      delete job.pausedAt;
+      if (job.closesOn && job.closesOn < todayIst()) job.closesOn = null;
+    }
     else if (action === 'close') { if (from === 'closed') return { job, errors: [] }; job.status = 'closed'; job.closedReason = 'Closed by the employer'; job.closedAt = now(); }
     else return { errors: ['unknown action'] };
     job.updatedAt = now();
@@ -908,7 +914,9 @@ function register(app, deps) {
   function approveJob(job, by) {
     if (!job || job.status !== 'pending') return { status: 409, errors: ['this job is no longer waiting for review'] };
     const emp = clients.read().find((c) => c.id === job.employerId);
-    if (emp && !clients.isApproved(emp)) return { status: 409, errors: [`verify ${emp.company} first, then this job`] };
+    if (job.employerId ? !clients.isApproved(emp) : job.verifiedByHireriv !== true) {
+      return { status: 409, errors: [emp ? `verify ${emp.company} first, then this job` : 'link this vacancy to a verified employer first'] };
+    }
     // A listing paused for a check goes back live without changing its date.
     Object.assign(job, { status: 'open', posted: job.reviewHold ? job.posted : todayIst(), approvedAt: now(), approvedBy: by.name });
     const alerted = sendJobAlerts(job);

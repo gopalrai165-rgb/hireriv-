@@ -437,7 +437,7 @@ test('job alerts: saved filters, one email per job, preferences, own alerts only
 
   // The team posts a Pune technology job: Neha matches twice but gets one
   // email; Asha (job emails off) gets it in-app only; Mumbai doesn't match.
-  const form = { title: 'Alert Test Role', company: 'Acme', location: 'Pune', mode: 'On-site', type: 'Full-time', category: 'Technology', experience: '1-3 years', salary: '', description: 'A role for alerts.', skills: 'Testing' };
+  const form = { verifiedByHireriv: '1', title: 'Alert Test Role', company: 'Acme', location: 'Pune', mode: 'On-site', type: 'Full-time', category: 'Technology', experience: '1-3 years', salary: '', description: 'A role for alerts.', skills: 'Testing' };
   const posted = await srv.request('/admin/jobs', { method: 'POST', form, cookie: people.admin, headers: headers() });
   assert.equal(posted.status, 302);
   await srv.waitForEmail((m) => m.includes('To: neha@example.in') && m.includes('New job: Alert Test Role'));

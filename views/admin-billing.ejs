@@ -20,6 +20,7 @@
     <div class="admin-head"><div><span class="eyebrow">Money</span><h1>Plans &amp; payments</h1></div></div>
     <nav class="account-tabs" aria-label="Billing">
       <% tabs.forEach(function (t) { %><a href="/admin/billing?view=<%= t[0] %>"<%- view === t[0] ? ' aria-current="page" class="active"' : '' %>><%= t[1] %></a><% }) %>
+      <% if (canBill) { %><a href="/admin?tab=placements">Staffing invoices</a><% } %>
     </nav>
     <% if (msg) { %><p class="notice" role="status"><%= msg %></p><% } %>
     <% if (errors.length) { %><div class="notice notice-err" role="alert"><% errors.forEach(function (e) { %><p><%= e %></p><% }) %></div><% } %>

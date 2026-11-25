@@ -7,7 +7,7 @@
 // /client or /uploads are never stored by it; pages always come from the
 // network, and the offline page is shown only when there is none. The cache
 // carries the asset version, so a new release replaces it.
-const MANIFEST_VERSION = 1;
+const MANIFEST_VERSION = 2;
 const SIGN_OUT = ['/account/logout', '/employer/logout', '/admin/logout'];
 // The only paths the service worker may store (checked again in tests).
 const CACHEABLE = /^\/(?:css|js|img)\//;
@@ -20,7 +20,7 @@ function manifest(site) {
   ];
   return {
     id: '/?source=pwa',
-    name: `${site.name} by Raigozen`,
+    name: site.name,
     short_name: site.name,
     description: 'Find jobs across India, apply in a few taps and follow your applications. Employers can review applicants and schedule interviews.',
     lang: 'en-IN',
@@ -49,7 +49,7 @@ function serviceWorker(version) {
 // Stores public files only: never pages, API answers, resumes or account data.
 const VERSION = ${JSON.stringify(version)};
 const CACHE = 'hireriv-static-' + VERSION;
-const PRECACHE = ['/offline', '/css/style.css?v=' + VERSION, '/js/main.js?v=' + VERSION, '/img/hireriv-logo.png', '/img/favicon.svg', '/img/icons/icon-192.png'];
+const PRECACHE = ['/offline', '/css/style.css?v=' + VERSION, '/js/main.js?v=' + VERSION, '/img/hireriv-logo.png', '/img/icons/icon-192.png'];
 const CACHEABLE = ${CACHEABLE.toString()};
 const MAX_ENTRIES = 80;
 

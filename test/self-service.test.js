@@ -11,7 +11,7 @@ before(async () => {
 });
 after(() => srv && srv.stop());
 
-const apply = (email, name) => srv.request('/api/apply', { method: 'POST', body: resumeForm({ jobId: 'hr-101', name, email, phone: '9876543210', skills: 'React' }), headers: { accept: 'application/json' } });
+const apply = (email, name) => srv.request('/api/apply', { method: 'POST', body: resumeForm({ jobId: 'hr-101', name, email, phone: name === 'Priya Sharma' ? '9876543210' : '9876543211', skills: 'React' }), headers: { accept: 'application/json' } });
 
 async function signIn(email) {
   await srv.request('/account/login', { method: 'POST', form: { email } });

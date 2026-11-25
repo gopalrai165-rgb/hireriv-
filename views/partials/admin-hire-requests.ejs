@@ -8,6 +8,7 @@
 <div class="kpis enquiry-kpis">
   <a class="kpi" href="<%= qs({ status: 'New' }) %>"><span class="kpi-label">New</span><span class="kpi-value"><%= stats.newCount %></span><span class="kpi-note">not yet contacted</span></a>
   <a class="kpi<%= stats.waiting ? ' kpi-alert' : '' %>" href="<%= qs({ waiting: '1' }) %>"><span class="kpi-label">Waiting for a call</span><span class="kpi-value"><%= stats.waiting %></span><span class="kpi-note">over a working day</span></a>
+  <a class="kpi<%= due ? ' kpi-alert' : '' %>" href="<%= qs({ due: '1', period: 'all' }) %>"><span class="kpi-label">Follow-ups due</span><span class="kpi-value"><%= due %></span><span class="kpi-note">today or earlier</span></a>
   <div class="kpi"><span class="kpi-label">Received</span><span class="kpi-value"><%= stats.received %></span><span class="kpi-note"><%= stats.periodLabel.toLowerCase() %></span></div>
   <div class="kpi"><span class="kpi-label">Median time to first call</span><span class="kpi-value"><%= stats.medianHours === null ? '–' : formatHours(stats.medianHours) %></span><span class="kpi-note"><%= stats.withinDay === null ? 'recorded when a status first moves on from New' : stats.withinDay + '% within 24 hours' %></span></div>
 </div>
@@ -25,6 +26,7 @@
   <label>Owner<select name="owner"><option value="">Anyone</option><option value="me"<%= f.owner === 'me' ? ' selected' : '' %>>Mine</option><option value="none"<%= f.owner === 'none' ? ' selected' : '' %>>No owner yet</option><option value="open"<%= f.owner === 'open' ? ' selected' : '' %>>Mine and no owner yet</option><% members.filter(function (m) { return m.active !== false; }).forEach(function (m) { %><option value="<%= m.id %>"<%= f.owner === m.id ? ' selected' : '' %>><%= m.name %></option><% }) %></select></label>
   <label>Received<select name="period"><% Object.keys(periods).forEach(function (k) { %><option value="<%= k %>"<%= f.period === k ? ' selected' : '' %>><%= periods[k] %></option><% }) %></select></label>
   <label class="check-row"><input type="checkbox" name="waiting" value="1"<%= f.waiting ? ' checked' : '' %>> <span>Only those waiting for a call</span></label>
+  <label class="check-row"><input type="checkbox" name="due" value="1"<%= f.due ? ' checked' : '' %>> <span>Only follow-ups due</span></label>
   <div class="filter-actions"><button class="btn btn-primary btn-sm">Show</button><% if (filtered || f.period !== 'all') { %> <a class="btn btn-outline btn-sm" href="/admin?tab=hire-requests">Clear</a><% } %></div>
 </form>
 
@@ -74,8 +76,10 @@
               <select id="fu-<%= r.id %>" name="followUp"><% hireFollowUps.forEach(function (f) { %><option<%= (r.followUp || 'New') === f ? ' selected' : '' %>><%= f %></option><% }) %></select>
               <label class="sr-only" for="ow-<%= r.id %>">Lead owner for <%= r.company %></label>
               <select id="ow-<%= r.id %>" name="ownerId"><option value="">No owner yet</option><% members.filter(function (m) { return m.active !== false; }).forEach(function (m) { %><option value="<%= m.id %>"<%= r.ownerId === m.id ? ' selected' : '' %>><%= m.name %></option><% }) %></select>
+              <label>Next follow-up<input type="date" name="nextFollowUpOn" value="<%= r.nextFollowUpOn || '' %>"></label>
               <button class="btn btn-sm btn-outline">Save</button>
             </form>
+            <% if (r.nextFollowUpOn && (r.followUp || 'New') !== 'Closed' && r.nextFollowUpOn <= today) { %><span class="pill st-rejected"><%= r.nextFollowUpOn === today ? 'Due today' : 'Overdue' %></span><% } %>
             <% if (r.followUpAt) { %><span class="muted small"><%= formatDate(r.followUpAt.slice(0, 10)) %><%= r.followUpBy ? ' · ' + r.followUpBy : '' %></span><% } %>
             <br><a class="small" href="/admin/crm/leads?q=<%= encodeURIComponent(r.email) %>">Lead in CRM</a>
           </td>

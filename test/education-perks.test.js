@@ -123,7 +123,7 @@ test('the team sets them on the job form', async () => {
   const page = await (await srv.request('/admin/jobs/new', { cookie: admin })).text();
   assert.match(page, /name="minEducation"/);
   assert.match(page, /name="perks" value="insurance"/);
-  const form = { ...base, skills: 'Packing', responsibilities: '', title: 'Telecaller', minEducation: '12th', perks: ['transport', 'insurance'] };
+  const form = { verifiedByHireriv: '1', ...base, skills: 'Packing', responsibilities: '', title: 'Telecaller', minEducation: '12th', perks: ['transport', 'insurance'] };
   delete form.posted; delete form.alertsSentAt;
   const saved = await srv.request('/admin/jobs/hr-504', { method: 'POST', cookie: admin, form });
   assert.ok(saved.status < 400, String(saved.status));

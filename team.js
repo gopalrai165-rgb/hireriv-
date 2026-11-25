@@ -167,6 +167,7 @@ function create({ db, mailer, baseUrl, ownerUser, ownerPass, site = {}, resetOwn
   const wantsHtml = (req) => req.method === 'GET' && (req.get('Accept') || '').includes('text/html');
 
   function adminAuth(req, res, next) {
+    res.set('Cache-Control', 'no-store');
     if (!enabled()) return res.status(503).send('Admin is disabled. Set the ADMIN_PASS environment variable to enable it.');
     const user = currentUser(req);
     if (!user) {
@@ -228,12 +229,14 @@ function create({ db, mailer, baseUrl, ownerUser, ownerPass, site = {}, resetOwn
 
   function register(app, { sameOrigin, adminUrl }) {
     app.get('/admin/login', (req, res) => {
+      res.set('Cache-Control', 'no-store');
       if (!enabled()) return res.status(503).send('Admin is disabled. Set the ADMIN_PASS environment variable to enable it.');
       if (currentUser(req)) return res.redirect(safeNext(req.query.next));
       page(res, 'admin-login', { title: 'Team sign in', login: '', next: safeNext(req.query.next) });
     });
 
     app.post('/admin/login', sameOrigin, (req, res) => {
+      res.set('Cache-Control', 'no-store');
       const login = String(req.body.login || '').trim().toLowerCase().slice(0, 160);
       const pw = String(req.body.password || '');
       const next = safeNext(req.body.next);
@@ -281,12 +284,14 @@ function create({ db, mailer, baseUrl, ownerUser, ownerPass, site = {}, resetOwn
     const timedOut = (res, next) => page(res, 'admin-login', { title: 'Team sign in', login: '', next, errors: ['Your sign-in timed out. Enter your password again.'] }, 401);
 
     app.get('/admin/login/code', (req, res) => {
+      res.set('Cache-Control', 'no-store');
       const next = safeNext(req.query.next);
       if (!pendingLogin(req)) return res.redirect(`/admin/login?next=${encodeURIComponent(next)}`);
       page(res, 'admin-code', { title: 'Two-step sign-in', next });
     });
 
     app.post('/admin/login/code', sameOrigin, (req, res) => {
+      res.set('Cache-Control', 'no-store');
       const next = safeNext(req.body.next);
       const p = pendingLogin(req);
       if (!p) return timedOut(res, next);

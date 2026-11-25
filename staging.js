@@ -20,7 +20,7 @@ const OPEN = [/^\/healthz$/, /^\/robots\.txt$/, /^\/api\/v1\//, /^\/api\/webhook
 
 const isStaging = (env = process.env) => env.SITE_ENV === 'staging';
 
-// "a@b.com, @hireriv.com" → does `email` match an address or a whole domain?
+// "a@b.com, @hireriv.in" → does `email` match an address or a whole domain?
 function emailAllowed(email, env = process.env) {
   const e = String(email || '').trim().toLowerCase();
   const list = String(env.STAGING_EMAIL_ALLOW || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);

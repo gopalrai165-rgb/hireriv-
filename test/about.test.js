@@ -28,7 +28,7 @@ test('a new site says who runs it and makes no claims about history or experienc
   for (const claim of ['years of experience hiring for global firms', 'tired of CV-forwarding', 'We started as a technology staffing specialist', 'Our team', 'Client feedback']) assert.ok(!html.includes(claim), claim);
   assert.match(html, /<dt>Office<\/dt><dd>4th Floor, 14\/g, H\. No\. 2, Pranava Business Square/, 'the office address');
   assert.match(html, /<dt>Phone<\/dt>[\s\S]{0,120}\+91 90308 87742/, 'the office phone');
-  assert.match(await page('/'), /Hireriv is a recruitment and staffing brand operated by Raigozen Private Limited, India\./, 'the footer names the company');
+  assert.match(await page('/'), /Hireriv &mdash; A Brand of Raigozen Private Limited/, 'the footer names the company');
   for (const p of ['/about', '/contact', '/privacy', '/terms']) assert.match(await page(p), /recruitment and staffing brand operated by Raigozen Private Limited, India/, p);
   assert.doesNotMatch(await page('/about'), /Our mission|Our vision/, 'no empty mission or vision');
   assert.match(await page('/'), /"legalName":"Raigozen Private Limited"/);
@@ -53,7 +53,7 @@ test('company details, background, capabilities and team come from Settings', as
   assert.match(html, /Our mission<\/h3><p>Help growing businesses hire reliable people quickly\.<\/p>/);
   assert.match(html, /Our vision<\/h3><p>A trusted hiring partner across India\.<\/p>/);
   assert.match(html, /The people you will work with[\s\S]*Divya Rai[\s\S]*Founder/);
-  assert.match(await page('/'), /operated by Raigozen Private Limited, India\. CIN U74999KA2024PTC123456\./);
+  assert.match(await page('/'), /A Brand of Raigozen Private Limited · CIN U74999KA2024PTC123456/);
   assert.match(await page('/privacy'), /mean Raigozen Private Limited \(CIN U74999KA2024PTC123456\)/);
 });
 

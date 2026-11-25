@@ -97,7 +97,7 @@ test('the API filters and describes them', async () => {
 });
 
 test('the team sets English and walk-in days on the job form', async () => {
-  const form = { ...base, skills: 'Packing', responsibilities: '', title: 'Picker', english: 'Basic', walkIn: '1', address: 'Unit 3, Talegaon', walkInFrom: day(1), walkInTo: day(2), walkInTime: '9 am – 1 pm', walkInContact: 'Ravi' };
+  const form = { verifiedByHireriv: '1', ...base, skills: 'Packing', responsibilities: '', title: 'Picker', english: 'Basic', walkIn: '1', address: 'Unit 3, Talegaon', walkInFrom: day(1), walkInTo: day(2), walkInTime: '9 am – 1 pm', walkInContact: 'Ravi' };
   delete form.posted; delete form.alertsSentAt;
   const page = await (await srv.request('/admin/jobs/new', { cookie: admin })).text();
   assert.match(page, /name="walkInFrom"/);
