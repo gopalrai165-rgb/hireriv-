@@ -77,18 +77,7 @@ function parseCookies(header) {
 }
 
 // Where to go after signing in: only pages on this site that a candidate uses.
-// Anything else (other sites, "//host", backslashes, sign-in pages) is dropped.
-const NEXT_PREFIXES = ['/account', '/jobs', '/saved', '/candidate', '/notifications'];
-function safeNext(value) {
-  const s = String(value || '');
-  if (!s || s.length > 300 || s[0] !== '/' || s.startsWith('//') || /[\\\s\x00-\x1f]/.test(s)) return '';
-  let u;
-  try { u = new URL(s, 'http://hireriv.invalid'); } catch (e) { return ''; }
-  if (u.host !== 'hireriv.invalid') return '';
-  if (!NEXT_PREFIXES.some((x) => u.pathname === x || u.pathname.startsWith(`${x}/`))) return '';
-  if (/^\/(account|candidate)\/(login|logout|verify|reset|forgot|register|delete)/.test(u.pathname)) return '';
-  return u.pathname + u.search + u.hash;
-}
+const { candidateNext: safeNext } = require('./next-page');
 
 function passwordProblem(pw, confirm) {
   if (pw.length < 10) return 'Password must be at least 10 characters.';

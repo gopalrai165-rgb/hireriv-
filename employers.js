@@ -10,6 +10,7 @@ const teamStore = require('./employer-team');
 const employerTodo = require('./employer-todo');
 const agencyRoles = require('./agency-roles');
 const tf = require('./twofactor');
+const { employerNext } = require('./next-page');
 
 const { can, ROLES, ROLE_KEYS } = teamStore;
 
@@ -221,9 +222,11 @@ function register(app, deps) {
   // member sets it up they can only reach their settings (and sign out).
   const needs2fa = (c) => Boolean(c.employer.require2fa) && !c.user.twoFactor;
   const SETUP_PATHS = /^\/employer\/(settings|logout)(\/|$)/;
+  // Sign-in brings people back to the page they asked for (?next=).
+  const loginUrl = (next, path = '/employer/login') => (next && next !== '/employer' ? `${path}?next=${encodeURIComponent(next)}` : path);
   const requireEmployer = (req, res, next) => {
     const c = context(req);
-    if (!c) return res.redirect('/employer/login');
+    if (!c) return res.redirect(loginUrl(req.method === 'GET' ? employerNext(req.originalUrl) : ''));
     attach(req, res, c);
     res.set('Cache-Control', 'no-store');
     if (needs2fa(c) && !SETUP_PATHS.test(req.path)) return res.redirect(`/employer/settings?msg=${encodeURIComponent(`${c.employer.company} requires two-step sign-in. Set it up below to carry on.`)}#two-step`);
@@ -601,7 +604,8 @@ function register(app, deps) {
 
   // ---------- login / logout / forgot / switch company ----------
   app.get('/employer/login', (req, res) => {
-    if (currentEmployer(req)) return res.redirect('/employer');
+    res.locals.loginNext = employerNext(req.query.next);
+    if (currentEmployer(req)) return res.redirect(res.locals.loginNext || '/employer');
     page(res, 'employer-login', { title: 'Employer login', email: '' });
   });
 
@@ -612,6 +616,7 @@ function register(app, deps) {
   const loginFailures = failureLog.create(db, 'employer-login', LOCK_MS);
   const MAX_LOGIN_FAILURES = 10;
   app.post('/employer/login', limit('employer-login', 10, 15 * 60 * 1000), sameOrigin, (req, res) => {
+    const goTo = res.locals.loginNext = employerNext(req.body.next);
     const email = String(req.body.email || '').trim().toLowerCase().slice(0, 160);
     const pw = String(req.body.password || '').slice(0, 200);
     if (loginFailures.count(email) >= MAX_LOGIN_FAILURES) return page(res, 'employer-login', { title: 'Employer login', email, errors: ['Too many wrong passwords for this account. Wait 15 minutes, or reset your password.'] }, 429);
@@ -634,11 +639,11 @@ function register(app, deps) {
       const token = newToken();
       db.sessions.set('employer-code', sha(token), subjectOf(user.id, emp.id), Date.now() + CODE_MINUTES * 60000);
       res.cookie(CODE_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: secureCookie, maxAge: CODE_MINUTES * 60000, path: '/employer/login' });
-      return res.redirect('/employer/login/code');
+      return res.redirect(loginUrl(goTo, '/employer/login/code'));
     }
     startSession(res, user.id, emp.id);
     team.audit(emp.id, user, 'signed-in');
-    res.redirect('/employer');
+    res.redirect(goTo || '/employer');
   });
 
   // ---------- two-step sign-in ----------
@@ -674,11 +679,13 @@ function register(app, deps) {
   const codeTries = new Map();
   const codePage = (res, errors = [], status = 200) => page(res, 'employer-code', { title: 'Enter your code', errors }, status);
   app.get('/employer/login/code', (req, res) => {
-    if (!pendingCode(req)) return res.redirect('/employer/login');
+    res.locals.loginNext = employerNext(req.query.next);
+    if (!pendingCode(req)) return res.redirect(loginUrl(res.locals.loginNext));
     res.set('Cache-Control', 'no-store');
     codePage(res);
   });
   app.post('/employer/login/code', limit('employer-login-code', 20, 15 * 60 * 1000), sameOrigin, (req, res) => {
+    const goTo = res.locals.loginNext = employerNext(req.body.next);
     const p = pendingCode(req);
     if (!p) return page(res, 'employer-login', { title: 'Employer login', email: '', errors: ['That took too long. Sign in again.'] }, 401);
     const email = String(p.user.email || '').toLowerCase();
@@ -701,7 +708,7 @@ function register(app, deps) {
       team.audit(emp.id, p.user, 'signed-in', `with a recovery code (${used.left} left)`);
       mailer.employerSecurityNotice(p.user, 'A recovery code was used to sign in', `someone signed in to your ${site.name} employer account with one of your recovery codes. ${used.left} unused code${used.left === 1 ? '' : 's'} left. If this wasn't you, change your password straight away and make new recovery codes.`);
     } else team.audit(emp.id, p.user, 'signed-in');
-    res.redirect('/employer');
+    res.redirect(goTo || '/employer');
   });
 
   app.post('/employer/logout', sameOrigin, (req, res) => {
@@ -709,7 +716,7 @@ function register(app, deps) {
     res.redirect('/employer/login');
   });
 
-  app.get('/employer/forgot', (req, res) => page(res, 'employer-forgot', { title: 'Reset your password', sent: false }));
+  app.get('/employer/forgot', (req, res) => page(res, 'employer-forgot', { title: 'Reset your employer password', sent: false }));
 
   app.post('/employer/forgot', limit('employer-forgot', 5), sameOrigin, (req, res) => {
     const user = team.userByEmail(String(req.body.email || '').trim());
@@ -717,7 +724,7 @@ function register(app, deps) {
       const emp = defaultCompany(user) || { company: site.name };
       mailer.employerReset(addressed(emp, user), issueLink(user, 'reset', RESET_HOURS), RESET_HOURS);
     }
-    page(res, 'employer-forgot', { title: 'Reset your password', sent: true });
+    page(res, 'employer-forgot', { title: 'Reset your employer password', sent: true });
   });
 
   // People who work with several companies switch between them; the company

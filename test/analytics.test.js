@@ -247,7 +247,7 @@ test('employers see only their own company, whatever ids they send', async () =>
   const html = await page.text();
   assert.match(html, /Applications per vacancy/);
   assert.doesNotMatch(html, /B Co|Platform/);
-  assert.equal((await get('/employer/analytics')).headers.get('location'), '/employer/login');
+  assert.equal((await get('/employer/analytics')).headers.get('location'), '/employer/login?next=%2Femployer%2Fanalytics');
 });
 
 test('filters by kind of work, recruitment type and status narrow every report', async () => {

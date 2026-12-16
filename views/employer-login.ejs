@@ -7,8 +7,10 @@
       <h1>Employer login</h1>
       <p class="muted">Post jobs, review applicants and work with your hiring team.</p>
       <% if (typeof msg !== 'undefined' && msg) { %><p class="notice" role="status"><%= msg %></p><% } %>
+      <% if (locals.loginNext === '/employer/jobs/new' && !errors.length) { %><p class="notice" role="status">Log in to post your job. New to <%= site.name %>? <a href="/employer/register">Create a free employer account</a>.</p><% } %>
       <% if (errors.length) { %><p class="notice notice-err" role="alert"><%= errors.join(' ') %></p><% } %>
       <form class="form" method="post" action="/employer/login">
+        <% if (locals.loginNext) { %><input type="hidden" name="next" value="<%= loginNext %>"><% } %>
         <div class="form-grid">
           <label class="span-2">Work email<input type="email" name="email" required autocomplete="username" value="<%= email %>"></label>
           <label class="span-2">Password<input type="password" name="password" required autocomplete="current-password"></label>

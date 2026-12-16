@@ -95,7 +95,7 @@ after(async () => {
 });
 
 test('only owners manage integrations; the secret is shown once and stored as a hash', async () => {
-  assert.equal((await srv.request('/employer/integrations')).headers.get('location'), '/employer/login');
+  assert.equal((await srv.request('/employer/integrations')).headers.get('location'), '/employer/login?next=%2Femployer%2Fintegrations');
   assert.equal((await get('/employer/integrations', p.vic)).status, 403);
   assert.equal((await post('/employer/integrations/clients', { name: 'X', scopes: 'jobs:read' }, p.vic)).status, 403);
   const bad = await post('/employer/integrations/clients', [['name', 'A'], ['scopes', 'jobs:everything']], p.ann);
@@ -117,7 +117,7 @@ test('only owners manage integrations; the secret is shown once and stored as a 
   await srv.waitForEmail((m) => m.includes('To: ann@aco.in') && decodeEmail(m).includes('created the integration "Our ATS"'));
   assert.ok(rec('employer-audit', (e) => e.employerId === 'emp-a' && e.event === 'integration-created'));
   // The developer portal is for company owners only, and the API description.
-  assert.equal((await srv.request('/developers')).headers.get('location'), '/employer/login');
+  assert.equal((await srv.request('/developers')).headers.get('location'), '/employer/login?next=%2Fdevelopers');
   assert.equal((await get('/developers', p.vic)).status, 403);
   const devRes = await get('/developers', p.ann);
   assert.equal(devRes.headers.get('x-robots-tag'), 'noindex');

@@ -98,6 +98,8 @@ function register(app, deps) {
   const page = (res, viewName, locals, status = 200) => res.status(status).set('Cache-Control', 'no-store').render(viewName, { page: 'notifications', noindex: true, msg: '', ...locals });
   function anyAccount(req, res, next) {
     const list = viewers(req);
+    // The settings are linked from the privacy policy and every email: signed-out people sign in first and come back.
+    if (!list.length && req.method === 'GET' && req.path === '/notifications/settings') return res.redirect(`/account/login?next=${encodeURIComponent(req.originalUrl)}`);
     if (!list.length) return page(res, 'notifications-signin', { title: 'Notifications' }, 401);
     req.viewers = list;
     req.viewer = pick(req, list);

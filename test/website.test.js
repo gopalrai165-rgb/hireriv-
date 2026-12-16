@@ -88,7 +88,12 @@ test('search, details and applications agree on which vacancies are available', 
 test('every page in the sitemap works and has its own title, description and canonical address', async () => {
   const xml = await html('/sitemap.xml');
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]));
-  for (const p of ['/jobs/office-professional', '/jobs/skilled-technical', '/jobs/industrial-field-service', ...catalog.JOB_INDUSTRIES.map((i) => `/jobs/industry/${i.slug}`), '/industries/construction-facility-management', '/industries/hospitality-travel']) {
+  // Kinds of work and industries are listed only while they have open jobs; empty ones are noindex.
+  for (const p of ['/jobs/office-professional', '/jobs/skilled-technical', '/jobs/industrial-field-service', ...catalog.JOB_INDUSTRIES.map((i) => `/jobs/industry/${i.slug}`)]) {
+    const empty = /<meta name="robots" content="noindex, follow">/.test(await html(p));
+    assert.equal(urls.some((u) => u.pathname === p), !empty, `${p}: in the sitemap only when indexable`);
+  }
+  for (const p of ['/industries/construction-facility-management', '/industries/hospitality-travel']) {
     assert.ok(urls.some((u) => u.pathname === p), `${p} in the sitemap`);
   }
   assert.ok(!urls.some((u) => /old1|smp1/.test(u.pathname)), 'closed and sample jobs stay out');

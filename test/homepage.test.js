@@ -86,7 +86,7 @@ test('public marketing pages share the premium inner-page design', async () => {
 test('Post a Job and Staffing Solutions links go to the right place', async () => {
   const post = await srv.request('/post-a-job');
   assert.equal(post.status, 302);
-  assert.equal(post.headers.get('location'), '/employer/register');
+  assert.equal(post.headers.get('location'), '/employer/login?next=%2Femployer%2Fjobs%2Fnew');
   const sol = await srv.request('/staffing-solutions');
   assert.equal(sol.status, 301);
   assert.equal(sol.headers.get('location'), '/services');
@@ -97,7 +97,7 @@ test('a fresh install lists no jobs, no made-up figures and no testimonials', as
   try {
     assert.equal(fresh.records('jobs').length, 0);
     const home = await (await fresh.request('/')).text();
-    assert.match(home, /New opportunities are added regularly/);
+    assert.doesNotMatch(home, /id="latest-jobs"|Latest verified jobs/, 'no empty jobs section');
     for (const point of ['New opportunities', 'Free registration', 'Recruitment support', 'IT and non-IT']) assert.match(home, new RegExp(point));
     assert.doesNotMatch(home, /Vacancies filled|Professionals placed|Client satisfaction|Recruitment experts/);
     assert.doesNotMatch(home, /What clients and candidates say|Sample listing|Warehouse Associate/);

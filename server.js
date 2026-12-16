@@ -997,8 +997,10 @@ app.locals.stateJobsLink = (city) => {
   return s ? { name: s.name, href: statePath(s), count: inCities(openJobs(), s.cities).length } : null;
 };
 const cityPagesWithJobs = () => { const live = openJobs().filter((j) => !isSample(j)); return geo.CITY_PAGES.filter((c) => live.some((j) => c.locations.includes(j.location))); };
+const workPagesWithJobs = () => { const live = openJobs(); return catalog.WORK_PAGES.filter((x) => live.some((j) => workOf(j) === x.work)).map((x) => `/jobs/${x.slug}`); };
+const industryPagesWithJobs = () => { const live = openJobs(); return catalog.JOB_INDUSTRIES.filter((x) => live.some((j) => x.categories.includes(j.category))).map((x) => `/jobs/industry/${x.slug}`); };
 app.get('/sitemap.xml', (req, res) =>
-  res.type('application/xml').send(seo.sitemap(BASE_URL, { jobs: openJobs().filter((j) => !isSample(j)), posts: livePosts(), staticPaths: ['/', '/jobs', ...govJobs.sitemapPaths(), ...catalog.WORK_PAGES.map((x) => `/jobs/${x.slug}`), ...catalog.JOB_INDUSTRIES.map((x) => `/jobs/industry/${x.slug}`), ...cityPagesWithJobs().map((c) => `/jobs/in/${c.slug}`), ...(statePagesWithJobs().length ? ['/jobs/states'] : []), ...statePagesWithJobs().map(statePath), ...areaPagesWithJobs(), ...rolePagesWithJobs(), ...needPagesWithJobs(), ...salaryPagesWithData(), ...(trustHooks.companyPaths().length ? ['/companies'] : []), ...trustHooks.companyPaths(), '/salary-calculator', '/interview-tips', ...ROLE_PAGES.filter((r) => interviewTips.forRole(r.key)).map((r) => tipsPath(r)), '/categories', '/job-seekers', '/employers', ...app.locals.hireRoles.map((r) => r.href), ...recruitCities().map((c) => `/recruitment-agency/${c.slug}`), '/hire', '/services', ...catalog.SERVICES.map((x) => `/services/${x.slug}`), '/industries', ...catalog.INDUSTRIES.map((x) => `/industries/${x.slug}`), '/about', '/blog', '/contact', '/privacy', '/terms', '/service-terms', '/pricing', '/company-profile', '/job-posting-policy', '/help/job-terms', '/accessibility'] }))
+  res.type('application/xml').send(seo.sitemap(BASE_URL, { jobs: openJobs().filter((j) => !isSample(j)), posts: livePosts(), staticPaths: ['/', '/jobs', ...govJobs.sitemapPaths(), ...workPagesWithJobs(), ...industryPagesWithJobs(), ...cityPagesWithJobs().map((c) => `/jobs/in/${c.slug}`), ...(statePagesWithJobs().length ? ['/jobs/states'] : []), ...statePagesWithJobs().map(statePath), ...areaPagesWithJobs(), ...rolePagesWithJobs(), ...needPagesWithJobs(), ...salaryPagesWithData(), ...(trustHooks.companyPaths().length ? ['/companies'] : []), ...trustHooks.companyPaths(), '/salary-calculator', '/interview-tips', ...ROLE_PAGES.filter((r) => interviewTips.forRole(r.key)).map((r) => tipsPath(r)), '/categories', '/job-seekers', '/employers', ...app.locals.hireRoles.map((r) => r.href), ...recruitCities().map((c) => `/recruitment-agency/${c.slug}`), '/hire', '/services', ...catalog.SERVICES.map((x) => `/services/${x.slug}`), '/industries', ...catalog.INDUSTRIES.map((x) => `/industries/${x.slug}`), '/about', '/blog', '/contact', '/privacy', '/terms', '/service-terms', '/pricing', '/company-profile', '/job-posting-policy', '/help/job-terms', '/accessibility'] }))
 );
 
 // Things a new install still needs before it is ready for visitors, shown to
@@ -1579,8 +1581,8 @@ function jobLanding(req, res, landing, kind) {
     title: `${landing.title || `${landing.name} in India`}${pager.page > 1 ? ` – page ${pager.page}` : ''}`, page: 'jobs', landing, kind, results: rows, pager, openCount: list.length, desk, searchHref,
     metaDescription: landing.description, canonical: `${BASE_URL}${path}${pager.page > 1 ? `?page=${pager.page}` : ''}`,
     jsonLd: seo.jobLandingPage(landing, path, trail, BASE_URL, rows.filter((j) => !isSample(j))),
-    // A city with no real openings is a thin page: kept for visitors, out of search engines.
-    noindex: ['city', 'role', 'need', 'area', 'state'].includes(kind) && !realCount ? 'follow' : false,
+    // A page with no real openings is a thin page: kept for visitors, out of search engines.
+    noindex: realCount ? false : 'follow',
   });
 }
 app.get('/jobs/office-professional', (req, res) => jobLanding(req, res, catalog.workPageBySlug('office-professional'), 'work'));
@@ -1599,7 +1601,7 @@ app.get('/jobs/states', (req, res) => {
   res.render('job-states', {
     title: 'Jobs by state in India', page: 'jobs', states, total: states.reduce((n, s) => n + s.count, 0),
     metaDescription: `Open jobs in every Indian state we list, with the number of openings in each city. Find work in your own state or a city you can move to, on ${site.name}.`,
-    canonical: `${BASE_URL}/jobs/states`,
+    canonical: `${BASE_URL}/jobs/states`, noindex: states.some((s) => s.count) ? false : 'follow',
   });
 });
 app.get('/jobs/state/:state', (req, res, next) => {
@@ -1660,7 +1662,7 @@ app.get('/salaries', (req, res) => {
   res.render('salaries', {
     title: 'Salaries in India by job', page: 'jobs', view: 'index', rows, minListings: salaries.MIN_LISTINGS,
     metaDescription: `What jobs pay in India, from the salaries employers put on real ${site.name} listings: the typical monthly pay for delivery, driver, telecaller, sales, security, nurse and more.`,
-    canonical: `${BASE_URL}/salaries`,
+    canonical: `${BASE_URL}/salaries`, noindex: rows.some((r) => r.enough) ? false : 'follow',
   });
 });
 function salaryPage(req, res, role, city) {
@@ -1694,10 +1696,11 @@ app.get('/salaries/:role/in/:city', (req, res, next) => {
 // Salary pages with enough listings, for the sitemap.
 function salaryPagesWithData() {
   const list = salaryPool();
-  return ['/salaries', ...ROLE_PAGES.flatMap((r) => {
+  const pages = ROLE_PAGES.flatMap((r) => {
     const s = roleSalary(r, null, list);
     return s.india.enough ? [salaryPath(r), ...s.byCity.map((x) => salaryPath(r, x.city))] : [];
-  })];
+  });
+  return pages.length ? ['/salaries', ...pages] : [];
 }
 
 // ---------- interview tips ----------
@@ -2601,9 +2604,9 @@ app.get('/employer/jobs/:id/preview', clients.requireEmployer, (req, res, next) 
   res.set('Cache-Control', 'private, no-store').set('X-Robots-Tag', 'noindex').render('job', jobPageLocals(req, job, { preview: true }));
 });
 
-// "Post a Job": signed-in clients go to their portal's requirement form;
-// everyone else to the hiring form on /hire.
-app.get('/post-a-job', (req, res) => res.redirect(clients.currentEmployer(req) ? '/employer/jobs/new' : '/employer/register'));
+// "Post a Job": signed-in employers go to the job form; everyone else logs in
+// (or creates an account from there) and comes back to it.
+app.get('/post-a-job', (req, res) => res.redirect(clients.currentEmployer(req) ? '/employer/jobs/new' : `/employer/login?next=${encodeURIComponent('/employer/jobs/new')}`));
 
 // ---------- employers hiring for themselves ----------
 // Their jobs (draft, the team's check, live, paused, closed), the people who

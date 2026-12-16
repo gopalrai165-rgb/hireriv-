@@ -29,7 +29,7 @@
             <ul class="small"><% p.features.forEach(function (f) { %><li><%= f %></li><% }) %></ul>
             <% if (p.custom) { %><a class="btn btn-outline btn-sm" href="/employers#enquiry">Ask for a quote</a>
             <% } else if (p.price.amountPaise === 0) { %><a class="btn btn-primary btn-sm" href="/employer/register">Start free</a>
-            <% } else { %><a class="btn btn-outline btn-sm" href="/employer/billing#plans">Choose <%= p.name %></a><% } %>
+            <% } else { %><a class="btn btn-outline btn-sm" href="<%= locals.employerSignedIn ? '/employer/billing#plans' : '/employer/login?next=' + encodeURIComponent('/employer/billing#plans') %>">Choose <%= p.name %></a><% } %>
           </article>
         <% }) %>
       </div>

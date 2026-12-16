@@ -59,6 +59,8 @@
         </form>
         <% } %>
         <p class="small auth-links"><%= t('account.newHere') %> <a href="/account/register<%= next ? '?next=' + encodeURIComponent(next) : '' %>"><%= t('account.createFree') %></a> · <a href="/jobs"><%= t('common.browseJobs') %></a></p>
+        <%# Notification pages are for employers too: their sign-in is separate. %>
+        <% if (next.startsWith('/notifications')) { %><p class="small auth-links">Employer? <a href="/employer/login?next=<%= encodeURIComponent(next) %>">Log in to the employer portal</a></p><% } %>
       <% } %>
     </div>
   </div>

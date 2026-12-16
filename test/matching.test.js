@@ -540,7 +540,7 @@ test('employers find only candidates who agreed, without contact details, within
   assert.match(await (await get('/employer/candidates', people.uma)).text(), /opens once the Hireriv team has verified your company/);
   assert.equal((await json('/api/employers/candidates', 'GET')).status, 401);
   assert.equal((await json('/api/employers/candidates', 'GET', undefined, people.asha)).status, 401, 'a candidate session is not an employer');
-  assert.equal((await get('/employer/candidates')).headers.get('location'), '/employer/login');
+  assert.equal((await get('/employer/candidates')).headers.get('location'), '/employer/login?next=%2Femployer%2Fcandidates');
   const page = await (await get('/employer/candidates?job=w1', people.olga)).text();
   assert.match(page, /Asha K\./);
   assert.match(page, /How they match Forklift Operator/);

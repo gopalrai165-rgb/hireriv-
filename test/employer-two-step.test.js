@@ -68,6 +68,17 @@ test('signing in: the password alone is not enough; a wrong code is refused; the
   assert.equal((await post('/employer/login/code', { code: freshCode() }, pending)).status, 401, 'the code step is used up');
 });
 
+test('the page asked for before signing in is kept through the code step', async () => {
+  const next = '/employer/billing#plans';
+  const res = await post('/employer/login', { email: 'olga@oldco.in', password: 'olga long password', next }, '');
+  const to = res.headers.get('location');
+  assert.equal(to, `/employer/login/code?next=${encodeURIComponent(next)}`);
+  const pending = srv.cookieFrom(res);
+  assert.match(await page(to, pending), /name="next" value="\/employer\/billing#plans"/);
+  const wrong = await post('/employer/login/code', { code: '12345a', next }, pending);
+  assert.match(await wrong.text(), /name="next" value="\/employer\/billing#plans"/, 'kept after a wrong code');
+});
+
 test('a recovery code works once, and the owner is emailed', async () => {
   const pending = srv.cookieFrom(await login());
   const ok = await post('/employer/login/code', { code: recovery[0] }, pending);
