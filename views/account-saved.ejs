@@ -3,7 +3,7 @@
 <section class="section admin portal">
   <div class="container">
     <%- include('partials/account-nav', { heading: 'Saved jobs' }) %>
-    <section class="dash-card dash-wide">
+    <section class="dash-card dash-wide" data-account-saved>
       <div class="dash-head"><h2>Jobs you saved</h2><a class="small" href="/jobs">Find more jobs</a></div>
       <% if (!saved.length) { %>
         <p class="muted dash-empty">Nothing saved yet. Tap the <svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg> <span class="sr-only">bookmark</span> on any job to keep it here, on every device you sign in on.</p>
@@ -26,6 +26,7 @@
         </ul>
       <% } %>
     </section>
+    <%- include('partials/recent-jobs') %>
   </div>
 </section>
 

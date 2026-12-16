@@ -11,6 +11,7 @@
 
 <section class="section">
   <div class="container">
+    <p class="notice"><%= t('saved.keepText') %> <a href="/account/login?next=%2Faccount%2Fsaved"><%= t('account.signIn') %></a> · <a href="/account/register?next=%2Faccount%2Fsaved"><%= t('account.createFree') %></a></p>
     <div class="results-head">
       <p id="saved-summary" role="status"><%= t('saved.loading') %></p>
       <button type="button" class="small link-btn" id="saved-clear" hidden><%= t('saved.clear') %></button>
@@ -22,15 +23,7 @@
       <a href="/jobs" class="btn btn-primary"><%= t('common.browseJobs') %></a>
     </div>
     <noscript><div class="empty"><p><%= t('saved.noScript') %></p></div></noscript>
-    <%# Recently viewed jobs (main.js, hireriv:viewed-jobs): kept on this device only, filled in by the script. %>
-    <section class="recent-jobs" id="recent" aria-labelledby="recent-h" hidden>
-      <div class="results-head">
-        <h2 id="recent-h"><%= t('saved.recentTitle') %></h2>
-        <button type="button" class="small link-btn" id="recent-clear"><%= t('saved.recentClear') %></button>
-      </div>
-      <p class="small muted"><%= t('saved.recentNote') %></p>
-      <div class="jobs-grid" id="recent-list"></div>
-    </section>
+    <%- include('partials/recent-jobs') %>
   </div>
 </section>
 

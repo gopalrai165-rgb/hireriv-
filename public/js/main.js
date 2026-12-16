@@ -412,7 +412,17 @@ document.addEventListener('click', (e) => {
   const wasSaved = ids.includes(id);
   const next = wasSaved ? ids.filter((x) => x !== id) : [id, ...ids];
   if (!writeSaved(next) && !signedIn) return toast(say('storageBlocked', 'Your browser is blocking saved jobs on this site.'), true);
-  if (signedIn) fetch(`/api/candidate/saved-jobs/${encodeURIComponent(id)}`, { method: wasSaved ? 'DELETE' : 'PUT' }).catch(() => {});
+  if (signedIn) {
+    savedTouched = true;
+    fetch(`/api/candidate/saved-jobs/${encodeURIComponent(id)}`, { method: wasSaved ? 'DELETE' : 'PUT', keepalive: true })
+      .then((res) => { if (!res.ok) throw new Error(String(res.status)); })
+      .catch(() => {
+        const now = readSaved().filter((x) => x !== id);
+        writeSaved(wasSaved ? [id, ...now] : now);
+        paintSaved();
+        toast(say('saveFailed', 'That could not be saved to your account. Please try again.'), true);
+      });
+  }
   paintSaved();
   toast(wasSaved ? say('removed', 'Removed from saved jobs') : say('saved', 'Saved! Find it any time under "Saved".'));
   if (wasSaved && savedList) {
@@ -421,23 +431,35 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Signed in to a job-seeker account: saved jobs are kept in the account too,
-// so they follow the candidate to other devices. Both lists are merged once.
+// Signed in to a job-seeker account, the account's list is the one that counts.
+// Jobs saved in this browser while signed out move into it once; after that the
+// browser only keeps a copy (for the buttons and the count), replaced by the
+// account's list on every page, so a job removed there stays removed. The copy
+// goes when the person signs out, so the next person here doesn't get it.
 const signedIn = document.body.dataset.account === '1';
+const SAVED_IN_ACCOUNT = 'hireriv:saved-in-account';
+let savedTouched = false;
 async function syncSaved() {
   try {
-    const res = await fetch('/api/candidate/saved-jobs');
+    const url = '/api/candidate/saved-jobs';
+    const moved = localStorage.getItem(SAVED_IN_ACCOUNT) === '1';
+    const mine = moved ? [] : readSaved();
+    const res = await fetch(url, mine.length ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobIds: mine }) } : undefined);
     if (!res.ok) return;
-    const { jobIds } = await res.json();
-    const local = readSaved();
-    for (const id of local.filter((x) => !jobIds.includes(x))) fetch(`/api/candidate/saved-jobs/${encodeURIComponent(id)}`, { method: 'PUT' }).catch(() => {});
-    const merged = [...local, ...jobIds.filter((x) => !local.includes(x))];
-    if (merged.length !== local.length) {
-      writeSaved(merged);
-      paintSaved();
-      if (savedList) loadSavedPage();
-    }
-  } catch { /* offline: the browser's list still works */ }
+    const { jobIds, added } = await res.json();
+    localStorage.setItem(SAVED_IN_ACCOUNT, '1');
+    if (!savedTouched) writeSaved(jobIds);
+    paintSaved();
+    // The account's Saved jobs page was drawn before they moved.
+    if (added && document.querySelector('[data-account-saved]')) location.reload();
+  } catch { /* offline or storage blocked: tried again on the next page */ }
+}
+function forgetAccountSaved() {
+  try {
+    if (localStorage.getItem(SAVED_IN_ACCOUNT) !== '1') return;
+    localStorage.removeItem(SAVED_KEY);
+    localStorage.removeItem(SAVED_IN_ACCOUNT);
+  } catch { /* storage blocked: nothing kept */ }
 }
 
 // Keep several open tabs in sync.
@@ -617,7 +639,7 @@ if (recentList) {
   });
 }
 
-if (signedIn) syncSaved();
+if (signedIn) syncSaved(); else forgetAccountSaved();
 if (savedList) {
   loadSavedPage();
   document.getElementById('saved-clear').addEventListener('click', () => {
@@ -1009,12 +1031,14 @@ document.querySelectorAll('details.filter-cats').forEach((d) => {
   });
 });
 
-// Admin console: the Tools list in the sidebar starts folded on narrow screens.
-document.querySelectorAll('details.admin-tools').forEach((d) => {
-  if (window.matchMedia('(max-width: 1080px)').matches) d.open = false;
-});
+// Admin console: the Tools list in the sidebar is folded on narrow screens,
+// also when the window is made narrower or a tablet is turned.
+const narrowConsole = window.matchMedia('(max-width: 1080px)');
+const foldTools = () => document.querySelectorAll('details.admin-tools').forEach((d) => { d.open = !narrowConsole.matches; });
+foldTools();
+narrowConsole.addEventListener('change', foldTools);
 const adminTab = document.querySelector(':is(.admin-console, .portal) .admin-nav .tab.active');
-if (adminTab && window.matchMedia('(max-width: 700px)').matches) adminTab.scrollIntoView({ block: 'nearest', inline: 'center' });
+if (adminTab && window.matchMedia(adminTab.closest('.acct-side') ? '(max-width: 1080px)' : '(max-width: 700px)').matches) adminTab.scrollIntoView({ block: 'nearest', inline: 'center' });
 
 // Read-aloud and speaking instead of typing (voice.js) load only on pages that
 // offer them, and only in browsers that support them. Typing always works.

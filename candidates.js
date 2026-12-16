@@ -1527,10 +1527,19 @@ function register(app, deps) {
     res.json({ ok: true });
   });
 
-  // Saved jobs follow a signed-in candidate to every device. The browser keeps
-  // its own copy too, so saving still works signed out.
+  // Saved jobs follow a signed-in candidate to every device. Jobs saved in the
+  // browser while signed out move into the account at sign-in (the POST below).
   app.get('/api/candidate/saved-jobs', requireCandidateApi, (req, res) => {
     res.json({ ok: true, jobIds: savedOf(req.candidateEmail).map((s) => s.jobId) });
+  });
+  app.post('/api/candidate/saved-jobs', requireCandidateApi, limit('saved-jobs-move', 30), sameOrigin, (req, res) => {
+    const asked = Array.isArray(req.body && req.body.jobIds) ? req.body.jobIds.slice(0, 200).map(String) : [];
+    const had = new Set(savedOf(req.candidateEmail).map((s) => s.jobId));
+    const known = new Set(getJobs().map((j) => j.id));
+    // Newest first in the browser: added oldest first, so the order stays.
+    const add = [...new Set(asked)].filter((id) => known.has(id) && !had.has(id)).reverse();
+    for (const jobId of add) saveSubmission('saved-jobs', { email: req.candidateEmail, jobId });
+    res.json({ ok: true, added: add.length, jobIds: savedOf(req.candidateEmail).map((s) => s.jobId) });
   });
   app.put('/api/candidate/saved-jobs/:jobId', requireCandidateApi, limit('saved-jobs', 120), sameOrigin, (req, res) => {
     if (!getJobs().some((j) => j.id === req.params.jobId)) return res.status(404).json({ ok: false, errors: ['job not found'] });

@@ -1831,7 +1831,11 @@ function similarJobs(job, n = 4) {
 
 // Saved jobs live in the visitor's browser (localStorage); the page asks the
 // server to render cards for the vacancies still available.
-app.get('/saved', (req, res) => res.render('saved', { title: 'Saved jobs', page: 'saved', noindex: true }));
+// Signed in to a job-seeker account, there is one list: the account's.
+app.get('/saved', (req, res) => {
+  if (res.locals.candidateSignedIn) return res.set('Cache-Control', 'no-store').redirect('/account/saved');
+  res.render('saved', { title: 'Saved jobs on this device', page: 'saved', noindex: true });
+});
 
 app.get('/saved/cards', (req, res) => {
   const ids = String(req.query.ids || '').split(',').filter((id) => /^[A-Za-z0-9_-]{1,40}$/.test(id)).slice(0, 100);

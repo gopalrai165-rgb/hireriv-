@@ -467,7 +467,7 @@ Total: 727 routes.
 | GET | `/interview-tips` | public | Interview tips for any job: what to bring, common questions, safety (interview-tips.js); fixed content, no data |
 | GET | `/interview-tips/:role` | public | Interview tips for one role page role, with its typical pay when enough listings show it |
 | GET | `/jobs/:id` | public |  |
-| GET | `/saved` | public |  |
+| GET | `/saved` | public | Signed-in candidate: redirects to `/account/saved` |
 | GET | `/saved/cards` | public |  |
 | GET | `/hire` | public |  |
 | GET | `/services/recruitment` | public | Moved (301) to /services/permanent-staffing |
@@ -613,6 +613,7 @@ Total: 727 routes.
 | POST | `/api/candidate/resumes` | candidate | 401 when signed out; files checked before saving |
 | DELETE | `/api/candidate/resumes/:id` | candidate | 401 when signed out; only the candidate's own resumes |
 | GET | `/api/candidate/saved-jobs` | candidate | 401 when signed out; only the candidate's own saved jobs |
+| POST | `/api/candidate/saved-jobs` | candidate | 401 when signed out; moves jobs saved in the browser into the candidate's own account |
 | PUT | `/api/candidate/saved-jobs/:jobId` | candidate | 401 when signed out; only the candidate's own saved jobs |
 | DELETE | `/api/candidate/saved-jobs/:jobId` | candidate | 401 when signed out; only the candidate's own saved jobs |
 | GET | `/api/candidate/applications` | candidate | 401 when signed out; only the candidate's own applications, without contact details |

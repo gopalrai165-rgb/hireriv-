@@ -2882,7 +2882,19 @@ td > a:first-child:not(.btn) { display: inline-block; padding-block: 6px; min-wi
 @media (max-width: 1080px) {
   .portal > .container:has(> .emp-side) { display: block; }
   .portal .emp-side { margin-bottom: 18px; }
+  /* Job-seeker account: a slim bar with every section in one row you scroll. */
+  .acct-side { gap: 6px; padding: 8px; }
+  .acct-side .admin-me { padding: 5px 8px; gap: 10px; border-radius: 10px; }
+  .acct-side .admin-avatar { width: 30px; height: 30px; border-radius: 9px; font-size: .9rem; }
+  .acct-side .admin-me-text { flex-direction: row; align-items: baseline; gap: 8px; }
+  .portal .acct-side .admin-nav { flex-wrap: nowrap; -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); }
+  .portal .acct-side .admin-nav-tabs { flex-wrap: nowrap; }
+  .acct-side .admin-tools { padding-top: 6px; }
 }
+/* With a mouse there is no swiping: the row shows a thin scrollbar. */
+@media (max-width: 1080px) and (hover: hover) { .portal .acct-side .admin-nav { scrollbar-width: thin; } }
+:is(.admin-nav .tab, .dash-empty) .i { fill: none; }
+.portal .recent-jobs { margin-top: 24px; }
 
 /* Site-wide finish: pages use the width of large screens, one card style, calmer decoration */
 @media (min-width: 1400px) { :root { --container: 1360px; } }

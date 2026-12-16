@@ -46,6 +46,8 @@
     </a>
     <%# Signed in, nobody sees Login or Register. Job seekers see only their own links (the employer ones stay in the footer); employers get Dashboard and their bell in place of For Employers and Saved jobs. %>
     <% const seekerIn = typeof candidateSignedIn !== 'undefined' && candidateSignedIn; %>
+    <%# Signed in, saved jobs are the account's; signed out, this device's. %>
+    <% const savedHref = seekerIn ? '/account/saved' : '/saved'; %>
     <% const employerIn = typeof employerSignedIn !== 'undefined' && employerSignedIn; %>
     <% const employerLinks = employerIn || !seekerIn; %>
     <%# Signed-in team members and employers get their own work links (navMenu, only what they may open) instead of the public menu. %>
@@ -63,7 +65,7 @@
       <% if (employerLinks) { %><a href="/pricing" class="<%= page === 'pricing' ? 'active' : '' %>"><%= t('nav.pricing') %></a><% } %>
       <a href="/about" class="<%= page === 'about' ? 'active' : '' %>"><%= t('nav.about') %></a>
       <a href="/contact" class="<%= page === 'contact' ? 'active' : '' %>"><%= t('nav.contact') %></a>
-      <% if (seekerIn || !employerIn) { %><a href="/saved" class="nav-saved <%= page === 'saved' ? 'active' : '' %>" title="<%= t('common.savedJobs') %>"><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg><span class="nav-saved-label"><%= t('nav.saved') %></span><span class="saved-count" hidden></span></a><% } %>
+      <% if (seekerIn || !employerIn) { %><a href="<%= savedHref %>" class="nav-saved <%= page === 'saved' || currentPath === '/account/saved' ? 'active' : '' %>" title="<%= t('common.savedJobs') %>"><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg><span class="nav-saved-label"><%= t('nav.saved') %></span><span class="saved-count" hidden></span></a><% } %>
       <% if (!seekerIn && !employerIn) { %>
       <details class="nav-login">
         <summary><%= t('nav.login') %></summary>
@@ -87,7 +89,7 @@
       </form>
       <% } %>
     </nav>
-    <% if (!menu) { %><a href="/saved" class="mobile-saved" aria-label="<%= t('common.savedJobs') %>"><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg><span class="saved-count" hidden></span></a><% } %>
+    <% if (!menu) { %><a href="<%= savedHref %>" class="mobile-saved" aria-label="<%= t('common.savedJobs') %>"><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg><span class="saved-count" hidden></span></a><% } %>
     <button class="nav-toggle" type="button" aria-label="<%= t('common.menuOpen') %>" aria-expanded="false" aria-controls="main-nav">
       <svg class="i" aria-hidden="true"><use href="#i-menu"/></svg>
     </button>

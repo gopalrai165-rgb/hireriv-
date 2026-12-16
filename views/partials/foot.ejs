@@ -56,12 +56,18 @@
       <% if (govNoticesLive() > 0) { %><a href="/government-jobs">Government job notices</a><% } %>
       <a href="/job-seekers">For job seekers</a>
       <a href="/job-seekers#resume"><%= t('footer.submitCv') %></a>
+      <%# A signed-in job seeker gets their account; the employer links would only lead them to an employer login. %>
+      <% if (locals.candidateSignedIn && !locals.employerSignedIn) { %>
+      <a href="/account"><%= t('nav.myAccount') %></a>
+      <a href="/account/saved"><%= t('common.savedJobs') %></a>
+      <% } else { %>
       <a href="/post-a-job"><%= t('nav.postJob') %></a>
       <a href="/hire"><%= t('footer.hireTeam') %></a>
       <a href="/account/register"><%= t('footer.createSeeker') %></a>
       <a href="/account/login"><%= t('footer.seekerSignIn') %></a>
       <a href="/employer/register"><%= t('footer.employerSignUp') %></a>
       <a href="/employer/login"><%= t('footer.employerLogin') %></a>
+      <% } %>
     </div>
     <div>
       <h2 class="footer-h"><%= t('footer.touch') %></h2>
@@ -97,8 +103,8 @@
   <a href="/"<%- page === 'home' ? ' aria-current="page"' : '' %>><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span><%= t('nav.home') %></span></a>
   <a href="/jobs"<%- page === 'jobs' ? ' aria-current="page"' : '' %>><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span><%= t('nav.jobs') %></span></a>
   <a href="/jobs?sort=distance#f-near" data-near-me-link><svg class="i" aria-hidden="true"><use href="#i-locate"/></svg><span><%= t('nav.nearMe') %></span></a>
-  <a href="/saved"<%- page === 'saved' ? ' aria-current="page"' : '' %>><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg><span><%= t('nav.saved') %></span></a>
-  <a href="<%= signedIn ? '/account' : '/account/login?with=phone' %>"<%- page === 'account' ? ' aria-current="page"' : '' %>><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span><%= signedIn ? t('nav.me') : t('nav.login') %></span></a>
+  <a href="<%= signedIn ? '/account/saved' : '/saved' %>"<%- page === 'saved' || currentPath === '/account/saved' ? ' aria-current="page"' : '' %>><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg><span><%= t('nav.saved') %></span></a>
+  <a href="<%= signedIn ? '/account' : '/account/login?with=phone' %>"<%- page === 'account' && currentPath !== '/account/saved' ? ' aria-current="page"' : '' %>><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span><%= signedIn ? t('nav.me') : t('nav.login') %></span></a>
 </nav>
 <% } %>
 <% } %>
