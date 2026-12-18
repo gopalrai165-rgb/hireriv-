@@ -2645,6 +2645,15 @@ const billing = placements.register(app, {
   db, site, mailer, baseUrl: BASE_URL, adminAuth, requireAdmin, requireBilling: team.requireBilling, sameOrigin, adminUrl, readSubmissions, writeSubmissions,
   getJobs: () => jobs, clients, requireEmployer: clients.requireEmployer, hooks: placementHooks,
 });
+// Live figures for the homepage and About (live-figures.js): counted again only after jobs,
+// placements or candidates change.
+const liveFigures = require('./live-figures');
+let liveFigureCache = null;
+db.onChange((collection) => { if (['jobs', 'placements', 'candidates'].includes(collection)) liveFigureCache = null; });
+const liveFigureList = () => (liveFigureCache ||= liveFigures.measure({ jobs, placements: billing.read(), candidates: readSubmissions('candidates'), isPublicJob }));
+app.locals.figuresFor = (s) => liveFigures.figuresFor(s, liveFigureList);
+app.locals.liveFigureList = liveFigureList;
+app.locals.liveFigureMin = liveFigures.MIN;
 const templates = bulk.register(app, {
   db, site, mailer, adminAuth, requireAdmin, sameOrigin, adminUrl, readSubmissions, writeSubmissions,
   getJobs: () => jobs, team, appStatuses: APP_STATUSES, uploadsDir: UPLOADS_DIR, events,

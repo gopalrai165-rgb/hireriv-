@@ -635,6 +635,7 @@ img { max-width: 100%; display: block; }
 
 /* ============ Testimonials / FAQ / Blog ============ */
 /* Companies that hire with us: logos in their own colours, the same height, on white. */
+.live-figure-list { margin: 4px 0 14px; padding-left: 18px; display: grid; gap: 2px; }
 .client-logos-h { text-align: center; font-size: 1rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; margin-bottom: 20px; }
 .client-logo-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px 40px; }
 .client-logo-row li { display: flex; align-items: center; }

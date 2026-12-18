@@ -1,5 +1,5 @@
-<%# Real figures entered in Admin → Settings, or, with none, what the site offers. Never made-up numbers. %>
-<% const figures = (site.stats || []).filter(function (s) { return s.value > 0; }); %>
+<%# Real figures: typed in Admin → Settings, or counted from the site's records when the owner turns that on; with neither, what the site offers. Never made-up numbers. %>
+<% const figures = figuresFor(site); %>
 <section class="stats"<%- typeof enOnly !== 'undefined' ? enOnly : '' %>>
   <div class="container stats-grid">
     <% if (figures.length) { %>

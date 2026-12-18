@@ -172,6 +172,8 @@ function parseSettings(body, current) {
     if (!Number.isFinite(value) || value < 0) errors.push(`stat ${i + 1} needs a number`);
     next.stats.push({ value: Math.round(value) || 0, suffix: get(`stat_suffix_${i}`, 3), label });
   }
+  // Figures counted from the site's own records, used when none are typed above (live-figures.js).
+  next.liveFigures = body.live_figures === '1';
   next.testimonials = parseTestimonials(body, errors);
   // The company behind the site, for the About page and the footer.
   next.company = {

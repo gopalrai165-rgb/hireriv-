@@ -84,7 +84,13 @@
 
   <section class="form-card">
     <h2>Homepage numbers</h2>
-    <p class="muted small">Figures shown on the home and About pages. Only add numbers you can back up from your own records (placements made, clients served). Leave a label empty to hide that figure. With none, the pages show what <%= form.name || 'Hireriv' %> offers instead: new opportunities added regularly, free registration for job seekers, recruitment support for employers, IT and non-IT hiring.</p>
+    <p class="muted small">Figures shown on the home and About pages. Only add numbers you can back up from your own records (placements made, clients served). Leave a label empty to hide that figure. With none typed here and live figures off, the homepage leaves the strip out and About shows what <%= form.name || 'Hireriv' %> offers instead.</p>
+    <% const liveNow = liveFigureList(); %>
+    <label class="notify-line"><input type="checkbox" name="live_figures" value="1"<%= form.liveFigures ? ' checked' : '' %>> Show live figures counted from the site's records (used only when no figures are typed below)</label>
+    <p class="muted small">Each shows once it reaches <%= liveFigureMin %>, rounded down (137 shows as 130+). Today:</p>
+    <ul class="live-figure-list small">
+      <% liveNow.forEach(function (f) { %><li><b><%= f.label %>:</b> <%= f.count %> <span class="muted">→ <%= f.value === null ? 'not shown yet' : 'shows as ' + f.value.toLocaleString('en-IN') + '+' %></span></li><% }) %>
+    </ul>
     <div class="stat-edit-grid">
       <% for (var i = 0; i < 4; i++) { var s = form.stats[i] || { value: '', suffix: '', label: '' }; %>
         <fieldset class="stat-edit">

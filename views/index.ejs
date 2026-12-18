@@ -78,8 +78,8 @@
 </section>
 <% } %>
 
-<!-- FIGURES: only real ones from Settings; with none the strip is left out -->
-<% if ((site.stats || []).some(function (s) { return s.value > 0; })) { %><%- include('partials/figures', { enOnly: enOnly }) %><% } %>
+<!-- FIGURES: only real ones (typed in Settings, or live counts when turned on); with none the strip is left out -->
+<% if (figuresFor(site).length) { %><%- include('partials/figures', { enOnly: enOnly }) %><% } %>
 
 <!-- 2. JOB SEARCH: by role and by city -->
 <section class="section section-tight" aria-labelledby="roles-title">
