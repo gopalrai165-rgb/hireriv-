@@ -1039,11 +1039,21 @@ app.get('/', (req, res) => {
     title: 'Find Jobs & Hire Staff Across India', page: 'home', jobs: featured,
     fullTitle: `${site.name} – Find Jobs & Recruitment Staffing Services in India`,
     metaDescription: `Find IT and non-IT jobs across India. ${site.name} by Raigozen offers recruitment, permanent hiring, bulk hiring and contract staffing solutions.`, posts: livePosts().slice(0, 3), locations: jobLocations(),
-    categoryGroups: groupCategories(jobCategories()), groups: fromJobs('groups', () => groupCounts(live)), jsonLd: seo.homePage(site, BASE_URL), homeServices: HOME_SERVICES,
+    categoryGroups: groupCategories(jobCategories()), groups: fromJobs('groups', () => groupCounts(live)), jsonLd: seo.homePage(site, BASE_URL, { faqs: homeFaqs(site) }), homeServices: HOME_SERVICES,
     popularRoles: fromJobs('roles', () => popularRoles(live.filter((j) => !isSample(j)))), topCities: fromJobs('cities', () => topCities(live.filter((j) => !isSample(j)))),
   });
 });
 
+// The homepage FAQ: shown on the page and given to Google as FAQPage data, so the two never differ.
+const homeFaqs = (site) => [
+  ['Is it free for job seekers?', `Yes. Registering, applying and getting a job through ${site.name} is always free. Nobody from ${site.name} will ever ask you for money for a job; if anyone does, report it to us.`],
+  ['How do I apply for a job?', 'Search for a job, open it and tap Apply. With a free profile you apply in one tap and can follow every application from your account.'],
+  ['Are the jobs real?', 'Yes. Only real vacancies from employers are listed, and our team checks each one before it goes live. You can report any job that looks wrong.'],
+  ['What kind of hiring do you help employers with?', 'IT recruitment, non-IT recruitment, bulk hiring and contract staffing across India, plus executive search, background verification and training.'],
+  ['How quickly can you share candidates?', 'It depends on the role and the city. We agree a timeline with you at the start and keep you updated each week.'],
+  ['How do employers get started?', 'Send the enquiry form above, use the full hiring form, or call or WhatsApp us. A recruiter calls you back to understand the role and agree the terms before any work starts.'],
+];
+app.locals.homeFaqs = homeFaqs;
 // The four services the homepage leads with, for employers.
 const HOME_SERVICES = catalog.PRIORITY_SERVICES.map((s) => ({ name: { 'bulk-rpo-hiring': 'Bulk Hiring', 'contract-staffing': 'Contract Staffing' }[s.slug] || s.name, icon: s.icon, href: `/services/${s.slug}`, text: s.card, photo: s.photo || `svc-${s.slug}` }));
 const groupCounts = (list) => JOB_GROUPS.map((g) => ({ ...g, count: list.filter((j) => inGroup(g, j)).length }));
@@ -1051,7 +1061,7 @@ const groupCounts = (list) => JOB_GROUPS.map((g) => ({ ...g, count: list.filter(
 // the page's language under "roles") and the cities with the most live jobs.
 const POPULAR_ROLES = [
   ['delivery', 'delivery', 'i-box'], ['driver', 'driver', 'i-steering'], ['telecaller', 'telecaller', 'i-headset'], ['sales', 'sales', 'i-target'],
-  ['dataEntry', 'data entry', 'i-chart'], ['warehouse', 'warehouse', 'i-box'], ['security', 'security', 'i-shield'], ['electrician', 'electrician', 'i-hardhat'],
+  ['dataEntry', 'data entry', 'i-chart'], ['warehouse', 'warehouse', 'i-box'], ['security', 'security', 'i-shield'], ['electrician', 'electrician', 'i-bolt'],
   ['cook', 'cook', 'i-utensils'], ['accountant', 'accountant', 'i-finance'], ['nurse', 'nurse', 'i-health'], ['developer', 'developer', 'i-code'],
 ];
 // Each role also has its own pages, /jobs/role/<slug> and /jobs/role/<slug>/in/<city>.

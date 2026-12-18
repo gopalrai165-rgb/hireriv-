@@ -78,8 +78,8 @@
 </section>
 <% } %>
 
-<!-- FIGURES: real ones from Settings, or what we offer -->
-<%- include('partials/figures', { enOnly: enOnly }) %>
+<!-- FIGURES: only real ones from Settings; with none the strip is left out -->
+<% if ((site.stats || []).some(function (s) { return s.value > 0; })) { %><%- include('partials/figures', { enOnly: enOnly }) %><% } %>
 
 <!-- 2. JOB SEARCH: by role and by city -->
 <section class="section section-tight" aria-labelledby="roles-title">
@@ -166,10 +166,6 @@
       <% }) %>
     </div>
     <p class="employer-more"><a href="/services" class="btn btn-primary">All staffing services <svg class="i"><use href="#i-arrow"/></svg></a> <a href="/employer/login">Already a client? Log in</a></p>
-    <div class="employer-links">
-    <p class="small employer-desks">Also: <% catalog.SERVICES.forEach(function (s, i) { %><a href="/services/<%= s.slug %>"><%= s.name %></a><%= i < catalog.SERVICES.length - 1 ? ' · ' : '' %><% }) %>.</p>
-    <p class="small employer-desks">Specialist recruiters for: <% catalog.INDUSTRIES.forEach(function (ind, i) { %><a href="/industries/<%= ind.slug %>"><%= ind.name %></a><%= i < catalog.INDUSTRIES.length - 1 ? ' · ' : '' %><% }) %>.</p>
-    </div>
   </div>
 </section>
 
@@ -297,25 +293,11 @@
     <div class="section-head left">
       <span class="eyebrow">FAQ</span>
       <h2>Questions, answered</h2>
-      <% const real = realContact(site); const realPhone = real.phone, realWhatsapp = real.whatsapp, realAddress = real.address; %>
-      <ul class="contact-lines">
-        <% if (realPhone) { %><li><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg> <a href="tel:<%= site.phone.replace(/\s/g, '') %>"><%= site.phone %></a></li><% } %>
-        <% if (realWhatsapp) { %><li><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg> <a href="https://wa.me/<%= site.whatsapp %>" rel="noopener">WhatsApp us</a></li><% } %>
-        <% if (site.email) { %><li><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg> <a href="mailto:<%= site.email %>"><%= site.email %></a></li><% } %>
-        <% if (realAddress) { %><li><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg> <%= site.address %></li><% } %>
-        <% if (site.hours) { %><li><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg> <%= site.hours %></li><% } %>
-      </ul>
+      <p>Can't find your answer? Call, email or WhatsApp us; our details are at the foot of every page.</p>
       <p><a class="btn btn-outline" href="/contact">Contact us</a></p>
     </div>
     <div class="faq">
-      <% [
-        ['Is it free for job seekers?', 'Yes. Registering, applying and getting a job through ' + site.name + ' is always free. Nobody from ' + site.name + ' will ever ask you for money for a job; if anyone does, report it to us.'],
-        ['How do I apply for a job?', 'Search for a job, open it and tap Apply. With a free profile you apply in one tap and can follow every application from your account.'],
-        ['Are the jobs real?', 'Yes. Only real vacancies from employers are listed, and our team checks each one before it goes live. You can report any job that looks wrong.'],
-        ['What kind of hiring do you help employers with?', 'IT recruitment, non-IT recruitment, bulk hiring and contract staffing across India, plus executive search, background verification and training.'],
-        ['How quickly can you share candidates?', 'It depends on the role and the city. We agree a timeline with you at the start and keep you updated each week.'],
-        ['How do employers get started?', 'Send the enquiry form above, use the full hiring form, or call or WhatsApp us. A recruiter calls you back to understand the role and agree the terms before any work starts.'],
-      ].forEach(function (f, i) { %>
+      <% homeFaqs(site).forEach(function (f, i) { %>
         <details class="faq-item"<%= i === 0 ? ' open' : '' %>>
           <summary><%= f[0] %><svg class="i"><use href="#i-plus"/></svg></summary>
           <p><%= f[1] %></p>

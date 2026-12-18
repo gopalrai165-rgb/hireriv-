@@ -98,7 +98,7 @@ test('a fresh install lists no jobs, no made-up figures and no testimonials', as
     assert.equal(fresh.records('jobs').length, 0);
     const home = await (await fresh.request('/')).text();
     assert.doesNotMatch(home, /id="latest-jobs"|Latest verified jobs/, 'no empty jobs section');
-    for (const point of ['New opportunities', 'Free registration', 'Recruitment support', 'IT and non-IT']) assert.match(home, new RegExp(point));
+    assert.doesNotMatch(home, /<section class="stats"/, 'no figures strip without real figures');
     assert.doesNotMatch(home, /Vacancies filled|Professionals placed|Client satisfaction|Recruitment experts/);
     assert.doesNotMatch(home, /What clients and candidates say|Sample listing|Warehouse Associate/);
     const about = await (await fresh.request('/about')).text();
@@ -146,7 +146,7 @@ test('the homepage enquiry form reaches the team as a hiring request from the ho
 
 test('service cards lead with a photo, the enquiry says what happens next, and the service links are readable', async () => {
   const home = await page('/');
-  for (const photo of ['svc-executive-search', 'svc-permanent-staffing', 'svc-bulk-rpo-hiring', 'svc-contract-staffing']) {
+  for (const photo of ['svc-it-recruitment', 'svc-non-it-recruitment', 'svc-bulk-rpo-hiring', 'svc-contract-staffing']) {
     assert.match(home, new RegExp(`<figure class="employer-photo"><img src="/img/photos/${photo}\.webp" alt="" width="900" height="1000" loading="lazy" decoding="async"></figure>`), photo);
     assert.equal((await srv.request(`/img/photos/${photo}.webp`)).status, 200, photo);
   }

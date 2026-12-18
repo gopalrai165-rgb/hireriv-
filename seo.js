@@ -97,7 +97,7 @@ function article(post, site, baseUrl) {
   };
 }
 
-function homePage(site, baseUrl) {
+function homePage(site, baseUrl, { faqs = [] } = {}) {
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -108,6 +108,7 @@ function homePage(site, baseUrl) {
         url: baseUrl,
         potentialAction: { '@type': 'SearchAction', target: `${baseUrl}/jobs?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
       },
+      ...(faqs.length ? [{ '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
     ],
   };
 }

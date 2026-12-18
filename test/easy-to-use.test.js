@@ -38,7 +38,7 @@ test('the homepage is for job seekers; the employer story is on /hire', async ()
   const home = await html('/');
   for (const gone of ['Recruiters who know your industry', 'A shortlist you can trust', 'One partner for both sides', 'Your extended HR department']) assert.ok(!home.includes(gone), gone);
   assert.match(home, /Recruitment and staffing services/);
-  assert.match(home, /Specialist recruiters for: <a href="\/industries\//);
+  assert.match(home, /href="\/industries"/);
   const hire = await html('/hire');
   for (const here of ['Recruiters who know your industry', 'A shortlist you can trust, every time', 'Your extended HR department']) assert.ok(hire.includes(here), here);
   assert.match(hire, /id="industries"/);

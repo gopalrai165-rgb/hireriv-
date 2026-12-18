@@ -36,7 +36,7 @@
       <% } %>
     </div>
     <div>
-      <h2 class="footer-h"><%= t('footer.company') %></h2>
+      <p class="footer-h"><%= t('footer.company') %></p>
       <a href="/about"><%= t('footer.about') %></a>
       <a href="/blog"><%= t('nav.resources') %></a>
           <a href="/salary-calculator">Salary calculator</a>
@@ -45,12 +45,12 @@
       <a href="/accessibility"><%= t('footer.accessibility') %></a>
     </div>
     <div>
-      <h2 class="footer-h"><%= t('footer.services') %></h2>
+      <p class="footer-h"><%= t('footer.services') %></p>
       <% catalog.SERVICES.forEach(function (s) { %><a href="/services/<%= s.slug %>"><%= s.name %></a><% }) %>
       <a href="/industries"><%= t('footer.industries') %></a>
     </div>
     <div>
-      <h2 class="footer-h"><%= t('footer.jobsHiring') %></h2>
+      <p class="footer-h"><%= t('footer.jobsHiring') %></p>
       <a href="/jobs"><%= t('nav.findJobs') %></a>
       <a href="/categories"><%= t('nav.categories') %></a>
       <% if (govNoticesLive() > 0) { %><a href="/government-jobs">Government job notices</a><% } %>
@@ -70,7 +70,7 @@
       <% } %>
     </div>
     <div>
-      <h2 class="footer-h"><%= t('footer.touch') %></h2>
+      <p class="footer-h"><%= t('footer.touch') %></p>
       <% const footContact = realContact(site); %>
       <% if (footContact.address) { %><p class="contact-line"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><%= footContact.address %></p><% } %>
       <% if (footContact.phone) { %><p class="contact-line"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg><a href="tel:<%= footContact.phone.replace(/\s/g, '') %>"><%= footContact.phone %></a></p><% } %>

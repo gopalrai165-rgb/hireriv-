@@ -10,7 +10,6 @@ const SERVICES = [
   {
     slug: 'it-recruitment',
     priority: true,
-    photo: 'svc-executive-search',
     need: "Developers, testers, designers or cloud engineers",
     pay: "One-time fee when they join",
     icon: 'i-code',
@@ -51,7 +50,6 @@ const SERVICES = [
   {
     slug: 'non-it-recruitment',
     priority: true,
-    photo: 'svc-permanent-staffing',
     need: "Sales, accounts, operations, warehouse or support staff",
     pay: "One-time fee when they join",
     icon: 'i-briefcase',

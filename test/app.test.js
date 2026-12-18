@@ -33,9 +33,9 @@ describe('public site', () => {
     assert.equal((await app.request('/jobs/nope')).status, 404);
   });
 
-  test('no made-up figures: without real ones the homepage says what the site offers', async () => {
+  test('no made-up figures: without real ones the homepage has no figures strip', async () => {
     const html = await (await app.request('/')).text();
-    assert.match(html, /Free registration/);
+    assert.doesNotMatch(html, /<section class="stats"/);
     assert.doesNotMatch(html, /data-target=/);
   });
 

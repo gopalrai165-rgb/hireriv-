@@ -67,7 +67,7 @@ test('services are linked from the header, footer, homepage and sitemap', async 
   const home = (await get('/')).html;
   assert.match(home, /<a href="\/services" class="">Services<\/a>/);
   for (const s of catalog.SERVICES) assert.ok(home.includes(`href="/services/${s.slug}"`), s.slug);
-  for (const i of catalog.INDUSTRIES) assert.ok(home.includes(`href="/industries/${i.slug}"`), i.slug);
+  assert.ok(home.includes('href="/industries"'), 'industries page');
   const xml = (await get('/sitemap.xml')).html;
   for (const p of ['/services', '/industries', '/services/executive-search', '/industries/retail-ecommerce']) assert.ok(xml.includes(`${p}</loc>`), p);
 });
