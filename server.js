@@ -3636,6 +3636,9 @@ app.post('/admin/:type/:id/delete', adminAuth, requireAdmin, sameOrigin, (req, r
 // Full database snapshot (VACUUM INTO) for backups; safe while the site runs.
 // A second Admin approves bulk exports when the owner turns it on (export-approval.js).
 const govJobs = require('./gov-jobs').register(app, { db, team, adminAuth, requireAdmin, sameOrigin, limit, site });
+const clientLogos = require('./client-logos').register(app, { db, team, adminAuth, requireAdmin, sameOrigin, limit });
+app.locals.clientLogos = () => clientLogos.list();
+app.locals.clientLogoLimits = { max: clientLogos.MAX_LOGOS, kb: clientLogos.MAX_BYTES / 1024 };
 app.locals.govNoticesLive = () => govJobs.live().length;
 require('./campaigns').register(app, { db, team, adminAuth, requireAdmin, requireConfirmed, sameOrigin, limit, privacy, notify, mailer, site, baseUrl: BASE_URL, readSubmissions, realContact: app.locals.realContact, ops });
 const exportApproval = require('./export-approval').register(app, { db, team, adminAuth, requireAdmin, requireConfirmed, sameOrigin, limit, events: () => events, security });

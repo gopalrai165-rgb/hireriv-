@@ -1,0 +1,15 @@
+<%# Companies that hire with us: only logos an Admin added with the client's permission; nothing shows without them. %>
+<% const logos = clientLogos(); %>
+<% if (logos.length) { %>
+<section class="section section-tight client-logos" aria-labelledby="client-logos-h"<%- typeof enOnly !== 'undefined' ? enOnly : '' %>>
+  <div class="container">
+    <h2 id="client-logos-h" class="client-logos-h">Companies that hire with <%= site.name %></h2>
+    <ul class="client-logo-row">
+      <% logos.forEach(function (l) { %>
+        <% const img = '<img src="' + l.src + '" alt="' + l.name.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"' + (l.width && l.height ? ' width="' + l.width + '" height="' + l.height + '"' : '') + ' loading="lazy" decoding="async">'; %>
+        <li><% if (l.link) { %><a href="<%= l.link %>" target="_blank" rel="noopener nofollow"><%- img %></a><% } else { %><%- img %><% } %></li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
+<% } %>

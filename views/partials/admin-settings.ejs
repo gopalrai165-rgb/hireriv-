@@ -199,3 +199,35 @@
 
   <div class="settings-actions"><button class="btn btn-primary" type="submit">Save settings</button> <a class="btn btn-outline" href="/admin/backup">Download database backup</a></div>
 </form>
+
+<section class="form-card client-logos-admin" id="client-logos">
+  <h2>Client logos</h2>
+  <% const logosNow = clientLogos(); %>
+  <p class="muted small">Logos of companies that hire through <%= site.name %>, shown as "Companies that hire with <%= site.name %>" on the homepage, Hire Talent and For Employers. Add a logo only when the client has agreed to it. With none, the strip is hidden. Up to <%= clientLogoLimits.max %>, each a PNG, JPEG or WebP under <%= clientLogoLimits.kb %> KB; a wide logo on a transparent or white background looks best.</p>
+  <% if (logosNow.length) { %>
+  <ul class="client-logo-admin-list">
+    <% logosNow.forEach(function (l, i) { %>
+    <li>
+      <span class="client-logo-thumb"><img src="<%= l.src %>" alt="" loading="lazy"></span>
+      <span><b><%= l.name %></b><% if (l.link) { %><span class="muted small"><%= l.link %></span><% } %></span>
+      <span class="client-logo-actions">
+        <% if (i > 0) { %><form method="post" action="/admin/client-logos/<%= l.id %>/move"><input type="hidden" name="direction" value="up"><button class="btn btn-outline btn-sm" type="submit" aria-label="Move <%= l.name %> earlier">↑</button></form><% } %>
+        <% if (i < logosNow.length - 1) { %><form method="post" action="/admin/client-logos/<%= l.id %>/move"><input type="hidden" name="direction" value="down"><button class="btn btn-outline btn-sm" type="submit" aria-label="Move <%= l.name %> later">↓</button></form><% } %>
+        <form method="post" action="/admin/client-logos/<%= l.id %>/remove"><button class="btn btn-outline btn-sm" type="submit">Remove</button></form>
+      </span>
+    </li>
+    <% }) %>
+  </ul>
+  <% } else { %><p class="notice">No client logos yet, so the strip is hidden on the site.</p><% } %>
+  <% if (logosNow.length < clientLogoLimits.max) { %>
+  <form class="form" method="post" action="/admin/client-logos" enctype="multipart/form-data">
+    <div class="form-grid">
+      <label>Company name*<input name="name" required maxlength="80" placeholder="e.g. Nova Foods"></label>
+      <label>Website <span class="muted small">(optional)</span><input name="link" type="url" maxlength="300" placeholder="https://"></label>
+      <label class="span-2">Logo file*<input name="logo" type="file" required accept="image/png,image/jpeg,image/webp"></label>
+      <label class="span-2 notify-line"><input type="checkbox" name="permission" value="1" required> The client agreed that we show their logo on our website</label>
+    </div>
+    <button class="btn btn-primary" type="submit">Add logo</button>
+  </form>
+  <% } %>
+</section>

@@ -56,6 +56,10 @@ Total: 727 routes.
 
 | Method | Path | Policy | Notes |
 | --- | --- | --- | --- |
+| GET | `/client-logos/:file` | public | Logos an Admin added; image types only, nosniff, no other content allowed |
+| POST | `/admin/client-logos` | admin | Admins only; same-origin; PNG, JPEG or WebP checked by its first bytes, under 300 KB, up to 12, client's permission ticked; recorded |
+| POST | `/admin/client-logos/:id/remove` | admin | Admins only; same-origin; recorded |
+| POST | `/admin/client-logos/:id/move` | admin | Admins only; same-origin |
 | GET | `/government-jobs` | public | Published notices before their last date; out of search while empty |
 | GET | `/government-jobs/:id` | public | 404 for drafts; 410, out of search, when taken down or past its last date |
 | GET | `/admin/government-jobs` | admin | Admins only |

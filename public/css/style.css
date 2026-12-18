@@ -634,6 +634,20 @@ img { max-width: 100%; display: block; }
 @media (max-width: 460px) { .mini-stats { grid-template-columns: 1fr; } }
 
 /* ============ Testimonials / FAQ / Blog ============ */
+/* Companies that hire with us: logos in their own colours, the same height, on white. */
+.client-logos-h { text-align: center; font-size: 1rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; margin-bottom: 20px; }
+.client-logo-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px 40px; }
+.client-logo-row li { display: flex; align-items: center; }
+.client-logo-row img { display: block; height: 44px; width: auto; max-width: 160px; object-fit: contain; }
+.client-logo-row a { display: block; border-radius: 6px; }
+@media (max-width: 600px) { .client-logo-row { gap: 14px 26px; } .client-logo-row img { height: 34px; max-width: 120px; } }
+.client-logo-admin-list { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px; }
+.client-logo-admin-list li { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.client-logo-admin-list li > span:nth-child(2) { display: flex; flex-direction: column; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.client-logo-thumb { display: grid; place-items: center; width: 96px; height: 48px; background: #fff; border-radius: 8px; }
+.client-logo-thumb img { max-width: 96px; max-height: 44px; object-fit: contain; }
+.client-logo-actions { display: flex; gap: 6px; }
+.client-logo-actions form { margin: 0; }
 .section-testimonials { background: linear-gradient(180deg, #fff, var(--coral-50) 50%, #fff); }
 .testimonials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .testimonial { position: relative; overflow: hidden; margin: 0; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 32px 30px 28px; display: flex; flex-direction: column; box-shadow: 0 10px 30px -22px rgba(16, 42, 76, .45); transition: box-shadow .3s, transform .3s; }
