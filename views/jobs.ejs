@@ -26,7 +26,7 @@
           <% states.forEach(function (st) { %><option value="<%= st %>" <%= filters.location === st ? 'selected' : '' %>><%= st %></option><% }) %>
         </optgroup>
         <optgroup label="<%= t('jobs.cities') %>">
-          <% locations.filter(function (l) { return l !== 'Remote'; }).forEach(function (l) { %><option value="<%= l %>" <%= filters.location === l ? 'selected' : '' %>><%= l %> (<%= locationCounts[l] || 0 %>)</option><% }) %>
+          <% locations.filter(function (l) { return l !== 'Remote'; }).forEach(function (l) { %><option value="<%= l %>" <%= filters.location === l ? 'selected' : '' %>><%= l %><%= locationCounts[l] ? ' (' + locationCounts[l] + ')' : '' %></option><% }) %>
         </optgroup>
       </select>
       <button class="btn btn-primary" type="submit"><%= t('jobs.search') %></button>
@@ -60,7 +60,7 @@
             <% categoryGroups.forEach(function (g) { %>
               <fieldset>
                 <legend><%= tv('work', g.key) === g.key ? g.label : tv('work', g.key) %></legend>
-                <% g.categories.forEach(function (c) { %><label class="check-row"><input type="checkbox" name="category" value="<%= c %>"<%= filters.categories.includes(c) ? ' checked' : '' %>> <span><%= tv('category', c) %> <span class="muted">(<%= categoryCounts[c] || 0 %>)</span></span></label><% }) %>
+                <% g.categories.forEach(function (c) { %><label class="check-row"><input type="checkbox" name="category" value="<%= c %>"<%= filters.categories.includes(c) ? ' checked' : '' %>> <span><%= tv('category', c) %><% if (categoryCounts[c]) { %> <span class="muted">(<%= categoryCounts[c] %>)</span><% } %></span></label><% }) %>
               </fieldset>
             <% }) %>
           </div>
@@ -78,7 +78,7 @@
         <label class="sr-only" for="f-type"><%= t('jobs.jobType') %></label>
         <select id="f-type" name="type">
           <option value=""><%= t('jobs.anyJobType') %></option>
-          <% jobTypes.forEach(function (jt) { %><option value="<%= jt %>" <%= filters.type === jt ? 'selected' : '' %>><%= tv('type', jt) %> (<%= typeCounts[jt] || 0 %>)</option><% }) %>
+          <% jobTypes.forEach(function (jt) { %><option value="<%= jt %>" <%= filters.type === jt ? 'selected' : '' %>><%= tv('type', jt) %><%= typeCounts[jt] ? ' (' + typeCounts[jt] + ')' : '' %></option><% }) %>
         </select>
         <label class="sr-only" for="f-sort"><%= t('jobs.sortBy') %></label>
         <select id="f-sort" name="sort">
@@ -97,7 +97,7 @@
           <label class="sr-only" for="f-mode"><%= t('jobs.arrangement') %></label>
           <select id="f-mode" name="mode">
             <option value=""><%= t('jobs.anyArrangement') %></option>
-            <% modes.forEach(function (m) { %><option value="<%= m %>" <%= filters.mode === m ? 'selected' : '' %>><%= tv('mode', m) %> (<%= modeCounts[m] || 0 %>)</option><% }) %>
+            <% modes.forEach(function (m) { %><option value="<%= m %>" <%= filters.mode === m ? 'selected' : '' %>><%= tv('mode', m) %><%= modeCounts[m] ? ' (' + modeCounts[m] + ')' : '' %></option><% }) %>
           </select>
           <label class="sr-only" for="f-shift"><%= t('jobs.shift') %></label>
           <select id="f-shift" name="shift">

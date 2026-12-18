@@ -1395,7 +1395,8 @@ app.get('/jobs', (req, res) => {
     companies: [...new Set(live.filter((j) => !isSample(j)).map((j) => j.company))].sort((a, b) => a.localeCompare(b)),
     experienceLevels: search.EXPERIENCE_LEVELS,
     minPayOptions: search.MIN_PAY_OPTIONS.map((n) => ({ value: n, label: req.t.t('jobs.payOption', { amount: n.toLocaleString('en-IN') }) })),
-    states: search.statesOf(jobLocations()),
+    // A state that is also a city on the list (Delhi, Chandigarh, Goa) is offered once, as the city: both mean the same search.
+    states: search.statesOf(jobLocations()).filter((s) => !jobLocations().includes(s)),
     group,
     categories: jobCategories(),
     categoryGroups: groupCategories(jobCategories()),
