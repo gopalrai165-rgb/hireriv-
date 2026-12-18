@@ -866,8 +866,16 @@ function countEvent(event) {
 if ('serviceWorker' in navigator) {
   const bar = document.getElementById('app-update');
   let reloading = false;
+  // "Not now" puts the bar away for the rest of the visit; the new version
+  // still arrives by itself once every tab of the site has been closed.
+  const LATER = 'hireriv:update-later';
+  const later = () => { try { return sessionStorage.getItem(LATER) === '1'; } catch { return false; } };
+  if (bar) bar.querySelector('[data-app-later]')?.addEventListener('click', () => {
+    bar.hidden = true;
+    try { sessionStorage.setItem(LATER, '1'); } catch { /* storage blocked: hidden on this page only */ }
+  });
   const offer = (worker) => {
-    if (!bar || !worker) return;
+    if (!bar || !worker || later()) return;
     bar.hidden = false;
     bar.querySelector('[data-app-reload]').onclick = () => { reloading = true; worker.postMessage({ type: 'SKIP_WAITING' }); };
   };

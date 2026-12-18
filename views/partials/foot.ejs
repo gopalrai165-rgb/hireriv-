@@ -112,6 +112,7 @@
 <div class="app-bar" id="app-update" role="status" hidden>
   <span><%= t('footer.updateReady', { site: site.name }) %></span>
   <button type="button" class="btn btn-primary btn-sm" data-app-reload><%= t('footer.reload') %></button>
+  <button type="button" class="btn btn-outline btn-sm" data-app-later><%= t('footer.notNow') %></button>
 </div>
 <%# The install banner is for job seekers: employer pages (hiring forms, services, pricing, portals) never show it. %>
 <% if ((typeof workspace === 'undefined' || !workspace) && !['hire', 'employers', 'services', 'industries', 'pricing', 'employer', 'admin', 'invoice'].includes(page)) { %><div class="app-bar" id="app-install" hidden>

@@ -17,7 +17,15 @@ const INDIAN_STATES = [
   'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
   'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry',
 ];
-const PHONE_RE = /^[+\d][\d\s-]{7,16}$/;
+// A job seeker's mobile: an Indian one (10 digits from 6, 7, 8 or 9, optionally
+// after +91, 91 or 0), or a number from another country written with its +code.
+const PHONE_RE = {
+  test(value) {
+    const d = String(value ?? '').replace(/[\s-]/g, '');
+    return /^(?:\+91|91|0)?[6-9]\d{9}$/.test(d) || /^\+(?!91)[1-9]\d{7,14}$/.test(d);
+  },
+};
+const PHONE_HELP = 'Please enter a valid 10-digit mobile number (it starts with 6, 7, 8 or 9).';
 const URL_RE = /^https?:\/\/[^\s"'<>]+$/i;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -73,7 +81,7 @@ function parsePatch(input, ctx) {
   }
   if (has('phone')) {
     patch.phone = str(input.phone, 20);
-    if (!PHONE_RE.test(patch.phone)) errors.push('Please enter a valid mobile number.');
+    if (!PHONE_RE.test(patch.phone)) errors.push(PHONE_HELP);
   }
   if (has('city')) patch.city = str(input.city, 80);
   if (has('state')) {
@@ -209,6 +217,6 @@ function applicationFields(p) {
 }
 
 module.exports = {
-  ITEMS, EXPERIENCE, NOTICE, EDUCATION_LEVELS, INDIAN_STATES, LANGUAGE_LEVELS, SHIFTS, SALARY_PERIODS, LIMITS, PHONE_RE,
+  ITEMS, EXPERIENCE, NOTICE, EDUCATION_LEVELS, INDIAN_STATES, LANGUAGE_LEVELS, SHIFTS, SALARY_PERIODS, LIMITS, PHONE_RE, PHONE_HELP,
   emptyProfile, defaultPrivacy, defaultComms, parsePatch, applyPatch, completion, applicationFields, SECTIONS,
 };

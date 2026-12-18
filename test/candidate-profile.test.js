@@ -45,7 +45,7 @@ test('profile changes are checked, and identity details have no place to go', ()
   const ctx = { categories: ['Technology'], cities: ['Pune', 'Remote'], types: ['Full-time'], modes: ['Remote'] };
   assert.deepEqual(cp.parsePatch({ aadhaar: '1234 5678 9012', bankAccount: 'x' }, ctx).errors, ['aadhaar is not a profile field', 'bankAccount is not a profile field']);
   const bad = cp.parsePatch({ phone: '12', state: 'Atlantis', preferences: { categories: ['Spying'] }, salary: { expected: -5 }, experiences: [{ title: 'Clerk', from: '2024-05', to: '2023-01' }], education: [{ level: 'Wizard' }] }, ctx).errors;
-  for (const m of ['valid mobile', 'State', 'Job categories', 'Expected pay', 'ends before it starts', 'Education level']) assert.ok(bad.some((e) => e.includes(m)), m);
+  for (const m of ['valid 10-digit mobile', 'State', 'Job categories', 'Expected pay', 'ends before it starts', 'Education level']) assert.ok(bad.some((e) => e.includes(m)), m);
   const { patch, errors } = cp.parsePatch({ skills: 'Tally, GST, tally, Excel', languages: [{ name: 'Tamil', level: 'Native' }] }, ctx);
   assert.deepEqual(errors, []);
   assert.deepEqual(patch.skills, ['Tally', 'GST', 'Excel']);

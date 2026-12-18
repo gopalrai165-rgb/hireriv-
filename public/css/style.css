@@ -2896,8 +2896,12 @@ td > a:first-child:not(.btn) { display: inline-block; padding-block: 6px; min-wi
   .portal .acct-side .admin-nav-tabs { flex-wrap: nowrap; }
   .acct-side .admin-tools { padding-top: 6px; }
 }
-/* With a mouse there is no swiping: the row shows a thin scrollbar. */
-@media (max-width: 1080px) and (hover: hover) { .portal .acct-side .admin-nav { scrollbar-width: thin; } }
+/* With a mouse there is no swiping: the sections wrap onto a second line instead of a scrollbar. */
+@media (max-width: 1080px) and (hover: hover) {
+  .portal .acct-side .admin-nav, .portal .acct-side .admin-nav-tabs { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+}
+/* The profile summary is only as tall as what it lists, not stretched to the card beside it. */
+.dash-grid > #profile { align-self: start; }
 :is(.admin-nav .tab, .dash-empty) .i { fill: none; }
 .portal .recent-jobs { margin-top: 24px; }
 

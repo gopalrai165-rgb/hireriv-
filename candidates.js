@@ -125,7 +125,7 @@ function register(app, deps) {
   // Creates the record the first time someone registers or signs in.
   function ensureCandidate(email) {
     const existing = candidateOf(email);
-    if (existing) return existing;
+    if (existing) return fillFromNewApplications(existing);
     const { flat, withResume } = fromApplications(email);
     const city = String(flat.location || '').split(',')[0].trim();
     const profile = {
@@ -142,6 +142,31 @@ function register(app, deps) {
       const r = copyIntoLibrary(withResume.resume, 'Resume from your application', withResume.updatedAt || withResume.createdAt);
       if (r) { c.resumes.push(r); c.defaultResumeId = r.id; }
     }
+    return saveCandidate(c);
+  }
+
+  // Someone who had an account first (a mobile sign-up, say) and then applied
+  // or registered with skills: the profile was made before those details
+  // existed, so the account page showed the skills (from the application)
+  // while the meter and job matches, which read the profile, said none. Each
+  // newer application fills what the profile still lacks, once; nothing the
+  // person entered is overwritten, and a field they cleared stays clear until
+  // they send another application with it.
+  function fillFromNewApplications(c) {
+    const list = mine(c.email).sort(newestFirst);
+    const newest = list[0] && String(list[0].updatedAt || list[0].createdAt || '');
+    if (!newest || newest <= String(c.filledFromApplicationsAt || '')) return c;
+    const { flat } = fromApplications(c.email);
+    const p = cp.applyPatch(c.profile || {}, {});
+    if (!p.skills.length && flat.skills) p.skills = [...new Map(String(flat.skills).split(',').map((s) => s.trim().slice(0, 40)).filter(Boolean).map((s) => [s.toLowerCase(), s])).values()].slice(0, cp.LIMITS.skills);
+    if (!p.name && flat.name) p.name = flat.name;
+    if (!p.phone && flat.phone && PHONE_RE.test(flat.phone)) p.phone = flat.phone;
+    if (!p.city && flat.location) { p.city = String(flat.location).split(',')[0].trim(); p.state = p.state || stateOf(p.city) || ''; }
+    if (!p.experienceLevel && EXPERIENCE.includes(flat.experience)) p.experienceLevel = flat.experience;
+    if (!p.availability.noticePeriod && NOTICE.includes(flat.noticePeriod)) p.availability = { ...p.availability, noticePeriod: flat.noticePeriod };
+    if (!p.linkedin && flat.linkedin) p.linkedin = flat.linkedin;
+    c.profile = p;
+    c.filledFromApplicationsAt = newest;
     return saveCandidate(c);
   }
 
@@ -368,7 +393,7 @@ function register(app, deps) {
     const errors = [];
     if (!values.name) errors.push('Please enter your name.');
     if (!EMAIL_RE.test(values.email)) errors.push('Please enter a valid email.');
-    if (!PHONE_RE.test(values.phone)) errors.push('Please enter a valid mobile number.');
+    if (!PHONE_RE.test(values.phone)) errors.push(cp.PHONE_HELP);
     if (values.linkedin && !/^https?:\/\/[^\s"'<>]+$/i.test(values.linkedin)) errors.push('LinkedIn / portfolio must be a full link starting with https://');
     if (!(body.agree === true || body.agree === '1' || body.agree === 'on' || body.agree === 'true')) errors.push('Please agree to the Privacy Policy and Terms of Use.');
     return { values, errors };

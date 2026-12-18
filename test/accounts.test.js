@@ -50,7 +50,7 @@ test('registering checks the details and needs agreement to the terms', async ()
   const res = await register({ name: '', email: 'not-an-email', phone: '12', agree: '' }, false);
   assert.equal(res.status, 400);
   const html = await res.text();
-  for (const msg of ['Please enter your name.', 'Please enter a valid email.', 'Please enter a valid mobile number.', 'Please agree to the Privacy Policy']) assert.ok(html.includes(msg), msg);
+  for (const msg of ['Please enter your name.', 'Please enter a valid email.', 'Please enter a valid 10-digit mobile number', 'Please agree to the Privacy Policy']) assert.ok(html.includes(msg), msg);
   assert.equal(srv.records('applications').length, 0);
 });
 
